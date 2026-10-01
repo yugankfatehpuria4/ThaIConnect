@@ -93,6 +93,15 @@ But in real-world situations:
 
 ---
 
+### 📱 Donor Mobile App
+
+* SOS alerts arrive as **push notifications** with Accept / Decline, even when the app is closed
+* One-tap accept from the lock screen, then directions to the hospital
+* Availability toggle, eligibility countdown, donation history, badges
+* Every push attempt is logged on the SOS, so admins can see which donors were reached
+
+---
+
 ## 🧠 How It Works
 
 ```text
@@ -116,6 +125,7 @@ Patient gets confirmation
 | Layer     | Technology                           |
 | --------- | ------------------------------------ |
 | Frontend  | Next.js (React), Tailwind CSS        |
+| Mobile    | React Native (Expo SDK 57), Expo Router, Expo push notifications |
 | Backend   | Node.js, Express                     |
 | Database  | MongoDB + Mongoose                   |
 | Real-Time | Socket.io                            |
@@ -206,6 +216,18 @@ npm run dev
 ```
 
 Open → `http://localhost:3010`
+
+---
+
+### 📱 Donor Mobile App
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Donors get SOS alerts as push notifications with **Accept / Decline** buttons, even when the app is closed. Push setup (EAS project, Firebase credentials) is in [`mobile/README.md`](mobile/README.md).
 
 ---
 

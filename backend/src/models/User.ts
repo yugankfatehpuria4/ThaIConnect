@@ -7,6 +7,12 @@ export interface ITransfusion {
   hospital: string;
 }
 
+export interface IPushToken {
+  token: string;
+  platform: 'ios' | 'android';
+  updatedAt: Date;
+}
+
 export interface IUser extends Document {
   name: string;
   email?: string;
@@ -25,6 +31,7 @@ export interface IUser extends Document {
   initials?: string;
   avail?: 'Available' | 'Maybe' | 'Offline';
   transfusions?: ITransfusion[];
+  pushTokens?: IPushToken[];
 }
 
 const TransfusionSchema = new Schema(
@@ -33,6 +40,18 @@ const TransfusionSchema = new Schema(
     hb: { type: Number, required: true },
     units: { type: Number, required: true, default: 2 },
     hospital: { type: String, required: true },
+  },
+  { _id: false }
+);
+
+// Expo push tokens for the donor mobile app. A user may be signed in on more
+// than one device, so this is a list; stale tokens are pruned when Expo reports
+// DeviceNotRegistered (see services/push.ts).
+const PushTokenSchema = new Schema(
+  {
+    token: { type: String, required: true },
+    platform: { type: String, enum: ['ios', 'android'], required: true },
+    updatedAt: { type: Date, default: Date.now },
   },
   { _id: false }
 );
@@ -59,6 +78,8 @@ const UserSchema: Schema = new Schema(
     initials: { type: String },
     avail: { type: String, enum: ['Available', 'Maybe', 'Offline'], default: 'Available' },
     transfusions: { type: [TransfusionSchema], default: [] },
+    // select:false keeps device tokens out of every generic user query/response.
+    pushTokens: { type: [PushTokenSchema], default: [], select: false },
   },
   { timestamps: true }
 );

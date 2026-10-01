@@ -17,6 +17,7 @@ import { isCompatible } from '../utils/bloodCompatibility';
 import { calculateDistance } from '../utils/haversine';
 import { calculateScore } from '../services/scoring';
 import { sendSMS, sendWhatsApp } from '../services/notify';
+import { sendPushToUsers } from '../services/push';
 
 const router = Router();
 
@@ -58,6 +59,29 @@ function issueAuthCookie(res: Response, token: string) {
   res.cookie(AUTH_COOKIE, token, { ...authCookieOptions(), maxAge: AUTH_COOKIE_MAX_AGE });
 }
 
+// ─── Mobile sessions ─────────────────────────────────────────────────────────
+// The donor mobile app has no browser cookie jar, so it identifies itself with
+// `X-Client-Type: mobile` and receives the JWT in the response body, which it
+// keeps in the OS secure store (Keychain / Keystore) and sends as a Bearer
+// header. Web clients are unchanged: cookie only, token never in the body.
+// Mobile sessions last longer so a donor stays reachable without re-login.
+const MOBILE_TOKEN_TTL = '30d';
+
+function isMobileClient(req: Request): boolean {
+  return req.get('x-client-type') === 'mobile';
+}
+
+// Signs the session JWT and delivers it the way the calling client expects.
+// Returns the token only for mobile clients (so it can go in the body).
+function startSession(req: Request, res: Response, user: { _id: unknown; role: string }): string | undefined {
+  if (isMobileClient(req)) {
+    return jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: MOBILE_TOKEN_TTL });
+  }
+  const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: '24h' });
+  issueAuthCookie(res, token);
+  return undefined;
+}
+
 // ─── Dev auth bypass — NEVER allowed in production ───────────────────────────
 const ALLOW_DEV_AUTH_BYPASS =
   process.env.ALLOW_DEV_AUTH_BYPASS === 'true' &&
@@ -97,6 +121,9 @@ const RegisterSchema = z.object({
   password: z.string().min(8).max(128),
   // admin role is NOT allowed via self-registration
   role: z.enum(['patient', 'donor']),
+  // Optional so existing web registration keeps working; a donor without a
+  // blood group is never matched by SOS, so the mobile app always sends it.
+  bloodGroup: z.enum(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']).optional(),
 });
 
 const LoginSchema = z.object({
@@ -170,6 +197,9 @@ export const authMiddleware = async (req: Request, res: Response, next: Function
     }
 
     const decoded = jwt.verify(token, JWT_SECRET) as any;
+    // Purpose-scoped tokens (the 60s socket ticket) are not session tokens.
+    // Now that Bearer auth is a real path (mobile app), don't let one pass here.
+    if (decoded?.purpose) return res.status(401).json({ error: 'Unauthorized' });
     const user = await User.findById(decoded.id);
     if (!user) return res.status(401).json({ error: 'User not found' });
     reqWithUser.user = user;
@@ -285,7 +315,7 @@ router.post('/auth/register', authLimiter, async (req: Request, res: Response) =
     const issues = parsed.error.issues ?? (parsed.error as any).errors ?? [];
     return res.status(400).json({ error: issues[0]?.message ?? 'Invalid input' });
   }
-  const { name, email, phone, password, role } = parsed.data;
+  const { name, email, phone, password, role, bloodGroup } = parsed.data;
 
   try {
     const existing = await User.findOne({ email: email.toLowerCase() }).exec();
@@ -300,13 +330,14 @@ router.post('/auth/register', authLimiter, async (req: Request, res: Response) =
       phone,
       password: hashedPassword,
       role,
+      ...(bloodGroup && { bloodGroup }),
     });
 
-    const token = jwt.sign({ id: newUser._id, role: newUser.role }, JWT_SECRET, { expiresIn: '24h' });
-    issueAuthCookie(res, token);
+    const token = startSession(req, res, newUser);
     return res.status(201).json({
       message: 'User registered successfully',
       user: { id: newUser._id, name: newUser.name, role: newUser.role, email: newUser.email },
+      ...(token && { token }),
     });
   } catch (error) {
     console.error('Register error:', error);
@@ -333,11 +364,11 @@ router.post('/auth/login', authLimiter, async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: '24h' });
-    issueAuthCookie(res, token);
+    const token = startSession(req, res, user);
     return res.json({
       message: 'Login successful',
       user: { id: user._id, name: user.name, role: user.role, email: user.email },
+      ...(token && { token }),
     });
   } catch (error) {
     console.error('Login error:', error);
@@ -355,7 +386,13 @@ router.post('/auth/logout', (_req: Request, res: Response) => {
 // without any token living in JavaScript.
 router.get('/auth/me', authMiddleware, (req: Request, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
-  return res.json({ user: { id: user._id, name: user.name, role: user.role, email: user.email } });
+  return res.json({
+    user: {
+      id: user._id, name: user.name, role: user.role, email: user.email,
+      phone: user.phone, bloodGroup: user.bloodGroup, avail: user.avail,
+      lastDonated: user.lastDonated, hasLocation: Boolean(user.location?.coordinates?.length),
+    },
+  });
 });
 
 // Short-lived ticket to authenticate the (cross-origin) Socket.IO handshake.
@@ -390,6 +427,71 @@ router.post('/me/location', authMiddleware, async (req: Request, res: Response) 
     location: { type: 'Point', coordinates: [lng, lat] }, // GeoJSON is [lng, lat]
   });
   return res.json({ success: true });
+});
+
+// Register this device for SOS push notifications (mobile app). A device token
+// belongs to exactly one account: if another user signed in on this phone
+// earlier, the token moves to the current user so they don't get each other's
+// medical alerts.
+const PushTokenSchema = z.object({
+  token: z.string().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, 'Invalid Expo push token'),
+  platform: z.enum(['ios', 'android']),
+});
+router.post('/me/push-token', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+  const parsed = PushTokenSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid push token' });
+  }
+  const user = (req as AuthenticatedRequest).user;
+  const { token, platform } = parsed.data;
+  try {
+    await User.updateMany({ 'pushTokens.token': token }, { $pull: { pushTokens: { token } } }).exec();
+    await User.findByIdAndUpdate(user._id, {
+      $push: { pushTokens: { $each: [{ token, platform, updatedAt: new Date() }], $slice: -5 } },
+    }).exec();
+    return res.json({ success: true });
+  } catch {
+    return res.status(500).json({ error: 'Failed to register device' });
+  }
+});
+
+// Unregister on sign-out, so a logged-out phone stops receiving SOS alerts.
+router.delete('/me/push-token', authMiddleware, async (req: Request, res: Response) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  if (!token) return res.status(400).json({ error: 'token is required' });
+  const user = (req as AuthenticatedRequest).user;
+  try {
+    await User.findByIdAndUpdate(user._id, { $pull: { pushTokens: { token } } }).exec();
+    return res.json({ success: true });
+  } catch {
+    return res.status(500).json({ error: 'Failed to unregister device' });
+  }
+});
+
+// Self-service profile fields. Before this, only an admin could set a donor's
+// blood group or availability, and a donor without a blood group is never
+// matched by SOS.
+const ProfileUpdateSchema = z.object({
+  bloodGroup: z.enum(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']).optional(),
+  avail: z.enum(['Available', 'Maybe', 'Offline']).optional(),
+  phone: z.string().trim().max(20).optional(),
+}).refine((v) => Object.keys(v).length > 0, 'No profile fields provided');
+router.patch('/me/profile', authMiddleware, requireRole('donor', 'patient'), async (req: Request, res: Response) => {
+  const parsed = ProfileUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid profile update' });
+  }
+  const user = (req as AuthenticatedRequest).user;
+  if (parsed.data.avail && user.role !== 'donor') {
+    return res.status(403).json({ error: 'Only donors have an availability status' });
+  }
+  try {
+    const updated = await User.findByIdAndUpdate(user._id, parsed.data, { new: true, runValidators: true })
+      .select('name role email phone bloodGroup avail lastDonated').exec();
+    return res.json({ user: updated });
+  } catch {
+    return res.status(500).json({ error: 'Failed to update profile' });
+  }
 });
 
 // ─── User / Donor Routes ──────────────────────────────────────────────────────
@@ -622,16 +724,38 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
     }));
     alert.deliveryLogs.push(...socketLogs);
 
-    const emailResults = await Promise.all(
-      compatibleDonors.map((donor) =>
-        sendEmail({
-          to: typeof donor.email === 'string' ? donor.email : '',
-          subject: `SOS Alert: ${alert.bloodGroup} needed at ${alert.hospital}`,
-          text: `Emergency SOS\n\nPatient: ${patient.name || 'Patient'}\nBlood Group: ${alert.bloodGroup}\nHospital: ${alert.hospital}\nPlease open ThalAI Connect and respond immediately.`,
-          html: `<p><strong>Emergency SOS</strong></p><p>Hi ${escapeHtml(donor.name)},</p><p>A patient needs <strong>${escapeHtml(alert.bloodGroup)}</strong> blood at <strong>${escapeHtml(alert.hospital)}</strong>.</p>`,
-        }),
+    // Push reaches donors whose app is closed — the socket only reaches open ones.
+    const [emailResults, pushResults] = await Promise.all([
+      Promise.all(
+        compatibleDonors.map((donor) =>
+          sendEmail({
+            to: typeof donor.email === 'string' ? donor.email : '',
+            subject: `SOS Alert: ${alert.bloodGroup} needed at ${alert.hospital}`,
+            text: `Emergency SOS\n\nPatient: ${patient.name || 'Patient'}\nBlood Group: ${alert.bloodGroup}\nHospital: ${alert.hospital}\nPlease open ThalAI Connect and respond immediately.`,
+            html: `<p><strong>Emergency SOS</strong></p><p>Hi ${escapeHtml(donor.name)},</p><p>A patient needs <strong>${escapeHtml(alert.bloodGroup)}</strong> blood at <strong>${escapeHtml(alert.hospital)}</strong>.</p>`,
+          }),
+        ),
       ),
-    );
+      sendPushToUsers(compatibleDonors.map((d) => d._id), {
+        title: `🚨 Emergency: ${alert.bloodGroup} blood needed`,
+        body: `${alert.hospital} · Tap to accept or decline.`,
+        data: { type: 'sos', sosId: String(alert._id), requestType: 'sos' },
+        channelId: 'sos',
+        categoryId: 'sos',
+        ttlSeconds: Math.max(60, Math.round((alert.expiresAt.getTime() - Date.now()) / 1000)),
+      }),
+    ]);
+
+    pushResults.forEach((result) => {
+      alert.deliveryLogs.push({
+        channel: 'push',
+        recipientUserId: new mongoose.Types.ObjectId(result.userId),
+        event: 'sos-created',
+        status: result.status,
+        reason: result.reason,
+        createdAt: new Date(),
+      });
+    });
 
     emailResults.forEach((result, index) => {
       const donor = compatibleDonors[index];
@@ -649,6 +773,7 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
 
     const emailsSent = emailResults.filter((e) => e.ok).length;
     const emailsSkipped = emailResults.filter((e) => e.skipped).length;
+    const pushSent = pushResults.filter((p) => p.status === 'sent').length;
 
     res.status(201).json({
       success: true,
@@ -661,6 +786,7 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
         skipped: emailsSkipped,
         failed: emailResults.length - emailsSent - emailsSkipped,
       },
+      pushDelivery: { attempted: pushResults.length, sent: pushSent },
     });
   } catch (error) {
     console.error('SOS create error:', error);
@@ -938,14 +1064,24 @@ router.post('/patient/donation-request', authMiddleware, requireRole('patient'),
 
     requestAlert.deliveryLogs.push({ channel: 'socket', recipientUserId: donor._id, recipientEmail: typeof donor.email === 'string' ? donor.email : undefined, event: 'direct-request-created', status: 'sent', createdAt: new Date() });
 
-    const donorEmailResult = await sendEmail({
-      to: typeof donor.email === 'string' ? donor.email : '',
-      subject: `Direct Donation Request: ${requestAlert.bloodGroup} needed`,
-      text: `${patient.name || 'A patient'} requested your donation support.\nHospital: ${requestAlert.hospital}\nBlood Group: ${requestAlert.bloodGroup}${note ? `\nNote: ${note}` : ''}`,
-      html: `<p><strong>${escapeHtml(patient.name || 'A patient')}</strong> requested your donation support.</p><p>Hospital: <strong>${escapeHtml(requestAlert.hospital)}</strong></p><p>Blood Group: <strong>${escapeHtml(requestAlert.bloodGroup)}</strong></p>${note ? `<p>Note: ${escapeHtml(note)}</p>` : ''}`,
-    });
+    const [donorEmailResult, [donorPushResult]] = await Promise.all([
+      sendEmail({
+        to: typeof donor.email === 'string' ? donor.email : '',
+        subject: `Direct Donation Request: ${requestAlert.bloodGroup} needed`,
+        text: `${patient.name || 'A patient'} requested your donation support.\nHospital: ${requestAlert.hospital}\nBlood Group: ${requestAlert.bloodGroup}${note ? `\nNote: ${note}` : ''}`,
+        html: `<p><strong>${escapeHtml(patient.name || 'A patient')}</strong> requested your donation support.</p><p>Hospital: <strong>${escapeHtml(requestAlert.hospital)}</strong></p><p>Blood Group: <strong>${escapeHtml(requestAlert.bloodGroup)}</strong></p>${note ? `<p>Note: ${escapeHtml(note)}</p>` : ''}`,
+      }),
+      sendPushToUsers([donor._id], {
+        title: `${patient.name || 'A patient'} requested your help`,
+        body: `${requestAlert.bloodGroup} needed at ${requestAlert.hospital}. Tap to respond.`,
+        data: { type: 'sos', sosId: String(requestAlert._id), requestType: 'direct' },
+        channelId: 'sos',
+        categoryId: 'sos',
+      }),
+    ]);
 
     requestAlert.deliveryLogs.push({ channel: 'email', recipientUserId: donor._id, recipientEmail: typeof donor.email === 'string' ? donor.email : '', event: 'direct-request-created', status: donorEmailResult.ok ? 'sent' : donorEmailResult.skipped ? 'skipped' : 'failed', reason: donorEmailResult.reason, createdAt: new Date() });
+    requestAlert.deliveryLogs.push({ channel: 'push', recipientUserId: donor._id, event: 'direct-request-created', status: donorPushResult.status, reason: donorPushResult.reason, createdAt: new Date() });
     await requestAlert.save();
 
     return res.status(201).json({ success: true, message: `Donation request sent to ${donor.name}`, requestId: requestAlert._id, emailDelivery: { configured: isEmailServiceConfigured(), sent: donorEmailResult.ok } });

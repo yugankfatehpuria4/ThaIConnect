@@ -111,8 +111,36 @@ describe('Auth Routes', () => {
         });
 
       expect(res.status).toBe(201);
-      expect(res.body).toHaveProperty('token');
+      // Web session: JWT only in the httpOnly cookie, never in the body.
+      expect(res.body).not.toHaveProperty('token');
+      expect(res.headers['set-cookie']?.[0]).toMatch(/^token=mock_token;.*HttpOnly/);
       expect(res.body.user.role).toBe('patient');
+    });
+
+    it('should return the token in the body (and no cookie) for the mobile app', async () => {
+      UserMock.findOne.mockReturnValue(withExec(null));
+      UserMock.create.mockResolvedValue({
+        _id: 'donor123',
+        name: 'Test Donor',
+        email: 'donor@test.com',
+        role: 'donor',
+      });
+
+      const res = await request(app)
+        .post('/api/auth/register')
+        .set('X-Client-Type', 'mobile')
+        .send({
+          name: 'Test Donor',
+          email: 'donor@test.com',
+          password: 'password123',
+          role: 'donor',
+          bloodGroup: 'B+',
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.token).toBe('mock_token');
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(UserMock.create).toHaveBeenCalledWith(expect.objectContaining({ bloodGroup: 'B+' }));
     });
 
     it('should return 409 for duplicate email', async () => {
@@ -167,8 +195,27 @@ describe('Auth Routes', () => {
         .send({ email: 'user@test.com', password: 'password123' });
 
       expect(res.status).toBe(200);
-      expect(res.body).toHaveProperty('token');
+      expect(res.body).not.toHaveProperty('token');
+      expect(res.headers['set-cookie']?.[0]).toMatch(/^token=mock_token;.*HttpOnly/);
       expect(res.body.user.email).toBe('user@test.com');
+    });
+
+    it('should issue a 30-day bearer token to the mobile app', async () => {
+      const jwtMock = require('jsonwebtoken');
+      UserMock.findOne.mockReturnValue(withExec({
+        _id: 'donor123', name: 'Donor', email: 'donor@test.com', role: 'donor', password: 'hashed_password',
+      }));
+      bcryptMock.compare.mockResolvedValue(true);
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('X-Client-Type', 'mobile')
+        .send({ email: 'donor@test.com', password: 'password123' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.token).toBe('mock_token');
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(jwtMock.sign).toHaveBeenCalledWith(expect.anything(), expect.anything(), { expiresIn: '30d' });
     });
 
     it('should return 401 for wrong password', async () => {
@@ -210,5 +257,77 @@ describe('Protected Routes', () => {
   it('GET /api/match should return 401 without token', async () => {
     const res = await request(app).get('/api/match?bloodGroup=B%2B&lat=28.6139&lng=77.2090');
     expect(res.status).toBe(401);
+  });
+
+  it('rejects a socket ticket used as a Bearer session token', async () => {
+    const jwtMock = require('jsonwebtoken');
+    jwtMock.verify.mockReturnValue({ id: 'donor123', role: 'donor', purpose: 'socket' });
+
+    const res = await request(app).get('/api/auth/me').set('Authorization', 'Bearer ticket');
+    expect(res.status).toBe(401);
+    expect(UserMock.findById).not.toHaveBeenCalled();
+  });
+});
+
+describe('Mobile device + profile routes', () => {
+  const donor = { _id: 'donor123', name: 'Donor', role: 'donor' };
+  const patient = { _id: 'patient123', name: 'Patient', role: 'patient' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    require('jsonwebtoken').verify.mockReturnValue({ id: 'u' });
+    UserMock.updateMany = jest.fn().mockReturnValue(withExec({}));
+    UserMock.findByIdAndUpdate = jest.fn().mockReturnValue(withExec({}));
+  });
+
+  it('POST /api/me/push-token rejects a non-Expo token', async () => {
+    UserMock.findById.mockResolvedValue(donor);
+    const res = await request(app)
+      .post('/api/me/push-token')
+      .set('Authorization', 'Bearer t')
+      .send({ token: 'not-a-token', platform: 'android' });
+    expect(res.status).toBe(400);
+  });
+
+  it('POST /api/me/push-token moves the device token to the signed-in user', async () => {
+    UserMock.findById.mockResolvedValue(donor);
+    const token = 'ExponentPushToken[abc123]';
+    const res = await request(app)
+      .post('/api/me/push-token')
+      .set('Authorization', 'Bearer t')
+      .send({ token, platform: 'android' });
+
+    expect(res.status).toBe(200);
+    // Removed from any previous owner first, then attached to this donor.
+    expect(UserMock.updateMany).toHaveBeenCalledWith(
+      { 'pushTokens.token': token },
+      { $pull: { pushTokens: { token } } },
+    );
+    expect(UserMock.findByIdAndUpdate).toHaveBeenCalledWith('donor123', expect.objectContaining({
+      $push: { pushTokens: expect.objectContaining({ $slice: -5 }) },
+    }));
+  });
+
+  it('PATCH /api/me/profile lets a donor set blood group and availability', async () => {
+    UserMock.findById.mockResolvedValue(donor);
+    UserMock.findByIdAndUpdate.mockReturnValue({
+      select: jest.fn().mockReturnValue(withExec({ ...donor, bloodGroup: 'O-', avail: 'Offline' })),
+    });
+    const res = await request(app)
+      .patch('/api/me/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ bloodGroup: 'O-', avail: 'Offline' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.avail).toBe('Offline');
+  });
+
+  it('PATCH /api/me/profile refuses availability for a patient', async () => {
+    UserMock.findById.mockResolvedValue(patient);
+    const res = await request(app)
+      .patch('/api/me/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ avail: 'Available' });
+    expect(res.status).toBe(403);
   });
 });

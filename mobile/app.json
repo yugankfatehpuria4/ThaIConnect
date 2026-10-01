@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "ThaiConnect Donor",
+    "slug": "thaiconnect-donor",
+    "scheme": "thaiconnect",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.thaiconnect.donor"
+    },
+    "android": {
+      "package": "com.thaiconnect.donor",
+      "adaptiveIcon": {
+        "backgroundColor": "#FDECEC",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#C8102E",
+          "defaultChannel": "sos"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "ThaiConnect uses your location so nearby patients in an emergency can find you as a donor."
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

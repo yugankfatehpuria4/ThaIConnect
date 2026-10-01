@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import SOSAlert from '../models/SOSAlert';
 import { sendWhatsApp } from './notify';
+import { logger } from '../utils/logger';
 
 // Persistent SOS auto-escalation.
 //
@@ -10,6 +12,18 @@ import { sendWhatsApp } from './notify';
 // escalations survive restarts and multiple instances converge on the same DB.
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let dbWasDown = false;
+
+// One concise line per failure instead of a full driver stack trace every 15s.
+// A network/DNS drop (e.g. the machine sleeping, Wi-Fi reconnecting) is
+// expected and self-healing — Mongoose reconnects on its own.
+function logSweepError(err: unknown) {
+  const e = err as { name?: string; message?: string };
+  const transient = /MongoNetworkError|MongoServerSelectionError|ENOTFOUND|ECONNRESET|ETIMEDOUT/.test(`${e?.name} ${e?.message}`);
+  const summary = `${e?.name || 'Error'}: ${String(e?.message || err).split('\n')[0].slice(0, 200)}`;
+  if (transient) logger.warn('SOS sweep skipped — database temporarily unreachable', { error: summary });
+  else logger.error('SOS sweep failed', { error: err instanceof Error ? err.stack : summary });
+}
 
 export async function runSosSweep(): Promise<void> {
   const now = new Date();
@@ -51,7 +65,15 @@ export async function runSosSweep(): Promise<void> {
 export function startSosSweeper(intervalMs = 15000): void {
   if (timer) return;
   timer = setInterval(() => {
-    void runSosSweep().catch((err) => console.error('SOS sweep error:', err));
+    // Don't queue queries against a dropped connection; resume when it's back.
+    if (mongoose.connection.readyState !== 1) {
+      if (!dbWasDown) logger.warn('SOS sweeper paused — waiting for the database connection');
+      dbWasDown = true;
+      return;
+    }
+    if (dbWasDown) logger.info('SOS sweeper resumed — database reconnected');
+    dbWasDown = false;
+    void runSosSweep().catch(logSweepError);
   }, intervalMs);
   // Don't keep the event loop alive just for the sweeper.
   if (typeof (timer as any).unref === 'function') (timer as any).unref();

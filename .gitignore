@@ -17,9 +17,15 @@ build/
 .DS_Store
 Thumbs.db
 
-# IDE
+# IDE / local tool config
 .vscode/
 .idea/
+.claude/
+
+# Desktop build output
+desktop/out/
+desktop/web-dist/
+frontend/out-desktop/
 
 # Debug logs
 npm-debug.log*

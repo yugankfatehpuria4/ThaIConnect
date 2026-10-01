@@ -23,7 +23,7 @@ export interface ISOSAlert extends Document {
   escalated?: boolean;
   escalateAt?: Date;
   deliveryLogs: {
-    channel: 'socket' | 'email';
+    channel: 'socket' | 'email' | 'push';
     recipientUserId?: mongoose.Types.ObjectId;
     recipientEmail?: string;
     event: string;
@@ -65,7 +65,7 @@ const sosSchema: Schema = new Schema(
     escalateAt: { type: Date },
     deliveryLogs: [
       {
-        channel: { type: String, enum: ['socket', 'email'], required: true },
+        channel: { type: String, enum: ['socket', 'email', 'push'], required: true },
         recipientUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
         recipientEmail: { type: String },
         event: { type: String, required: true },
