@@ -18,6 +18,15 @@ import { calculateDistance } from '../utils/haversine';
 import { calculateScore } from '../services/scoring';
 import { sendSMS, sendWhatsApp } from '../services/notify';
 import { sendPushToUsers } from '../services/push';
+import {
+  AppointmentInputSchema,
+  LocationSchema,
+  LoginSchema,
+  ProfileUpdateSchema,
+  PushTokenSchema,
+  RegisterSchema,
+  TimelineEntrySchema,
+} from '@thalai/shared';
 
 const router = Router();
 
@@ -114,23 +123,8 @@ export const generalLimiter = rateLimit({
 });
 
 // ─── Zod validation schemas ───────────────────────────────────────────────────
-const RegisterSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  phone: z.string().optional(),
-  password: z.string().min(8).max(128),
-  // admin role is NOT allowed via self-registration
-  role: z.enum(['patient', 'donor']),
-  // Optional so existing web registration keeps working; a donor without a
-  // blood group is never matched by SOS, so the mobile app always sends it.
-  bloodGroup: z.enum(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']).optional(),
-});
-
-const LoginSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
-});
-
+// Most request schemas are imported from @thalai/shared (see the imports at
+// the top). The ones below check Mongo ids, so they stay here with mongoose.
 const SosRespondSchema = z.object({
   sosId: z.string().refine((v) => mongoose.Types.ObjectId.isValid(v), 'Invalid sosId'),
   response: z.enum(['accepted', 'rejected']),
@@ -144,22 +138,6 @@ const DonationRequestSchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 
-// Medical-data validation — reject clinically impossible values instead of
-// storing them (a bad hb/units corrupts transfusion-cycle predictions).
-const TimelineEntrySchema = z.object({
-  hb: z.coerce.number().min(1).max(25),          // g/dL, physiologic range
-  units: z.coerce.number().int().min(1).max(10),
-  hospital: z.string().trim().min(1).max(200),
-});
-
-const AppointmentInputSchema = z.object({
-  date: z.string().refine((s) => !Number.isNaN(new Date(s).getTime()), 'A valid date is required'),
-  time: z.string().trim().max(20).optional(),
-  type: z.enum(['transfusion', 'checkup', 'consultation']),
-  hospital: z.string().trim().min(1).max(200),
-  doctor: z.string().trim().max(120).optional(),
-  notes: z.string().trim().max(1000).optional(),
-});
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type AuthenticatedRequest = Request & { user?: any; io?: any };
@@ -412,10 +390,6 @@ router.get('/auth/socket-ticket', authMiddleware, (req: Request, res: Response) 
 // without this a patient can't send an SOS (needs an origin) and a donor is
 // never matched by the $near query. The frontend calls this once it has the
 // browser geolocation.
-const LocationSchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-});
 router.post('/me/location', authMiddleware, async (req: Request, res: Response) => {
   const parsed = LocationSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -433,10 +407,6 @@ router.post('/me/location', authMiddleware, async (req: Request, res: Response) 
 // belongs to exactly one account: if another user signed in on this phone
 // earlier, the token moves to the current user so they don't get each other's
 // medical alerts.
-const PushTokenSchema = z.object({
-  token: z.string().regex(/^Expo(nent)?PushToken\[[^\]]+\]$/, 'Invalid Expo push token'),
-  platform: z.enum(['ios', 'android']),
-});
 router.post('/me/push-token', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
   const parsed = PushTokenSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -471,11 +441,6 @@ router.delete('/me/push-token', authMiddleware, async (req: Request, res: Respon
 // Self-service profile fields. Before this, only an admin could set a donor's
 // blood group or availability, and a donor without a blood group is never
 // matched by SOS.
-const ProfileUpdateSchema = z.object({
-  bloodGroup: z.enum(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+']).optional(),
-  avail: z.enum(['Available', 'Maybe', 'Offline']).optional(),
-  phone: z.string().trim().max(20).optional(),
-}).refine((v) => Object.keys(v).length > 0, 'No profile fields provided');
 router.patch('/me/profile', authMiddleware, requireRole('donor', 'patient'), async (req: Request, res: Response) => {
   const parsed = ProfileUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -1026,6 +991,13 @@ router.post('/patient/donation-request', authMiddleware, requireRole('patient'),
   }
   const { donorId, hospital, note } = parsed.data;
 
+  // A patient who never shared their location still has an empty location
+  // object, so check for real coordinates instead of just `patient.location`.
+  const patientCoords = patient.location?.coordinates;
+  if (!Array.isArray(patientCoords) || patientCoords.length < 2) {
+    return res.status(400).json({ error: 'We could not detect your location. Please allow location access in your browser, reopen the dashboard, then try again.' });
+  }
+
   try {
     const donor = await User.findOne({ _id: donorId, role: 'donor' }).exec();
     if (!donor) return res.status(404).json({ error: 'Selected donor not found' });
@@ -1053,7 +1025,7 @@ router.post('/patient/donation-request', authMiddleware, requireRole('patient'),
     const requestAlert = await SOSAlert.create({
       patientId: patient._id,
       bloodGroup: patient.bloodGroup || donor.bloodGroup || 'B+',
-      location: patient.location || { type: 'Point', coordinates: [77.209, 28.6139] },
+      location: patient.location,
       hospital: hospital || 'AIIMS Delhi',
       requestType: 'direct',
       targetedDonor: donor._id,

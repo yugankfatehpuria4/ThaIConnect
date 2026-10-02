@@ -2,21 +2,14 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-
-type UserRole = 'patient' | 'donor' | 'admin';
-
-const validRoles: UserRole[] = ['patient', 'donor', 'admin'];
-
-function isUserRole(value: unknown): value is UserRole {
-  return typeof value === 'string' && validRoles.includes(value as UserRole);
-}
+import { isRole } from '@thalai/shared';
 
 export default function DashboardRedirectPage() {
   const router = useRouter();
 
   useEffect(() => {
     const localRole = typeof window !== 'undefined' ? localStorage.getItem('role') : null;
-    const role = isUserRole(localRole) ? localRole : null;
+    const role = isRole(localRole) ? localRole : null;
 
     if (!role) {
       router.replace('/login');

@@ -1,12 +1,6 @@
-export type BloodGroup =
-  | 'O-'
-  | 'O+'
-  | 'A-'
-  | 'A+'
-  | 'B-'
-  | 'B+'
-  | 'AB-'
-  | 'AB+';
+import type { BloodGroup } from '@thalai/shared';
+
+export type { BloodGroup };
 
 export interface LatLng {
   lat: number;

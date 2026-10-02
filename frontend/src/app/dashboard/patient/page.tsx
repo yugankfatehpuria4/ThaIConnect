@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
 import { renderFormattedText } from '@/utils/renderFormattedText';
+import { SOCKET_EVENTS } from '@thalai/shared';
 
 const MapComponent = dynamic(() => import('@/components/MapComponent'), { ssr: false });
 const DASHBOARD_RENDER_REFERENCE_TIME = Date.now();
@@ -101,10 +102,10 @@ export default function PatientDashboard() {
       );
     };
 
-    socket.on('sos-accepted', handleAccepted);
+    socket.on(SOCKET_EVENTS.SOS_ACCEPTED, handleAccepted);
 
     return () => {
-      socket.off('sos-accepted', handleAccepted);
+      socket.off(SOCKET_EVENTS.SOS_ACCEPTED, handleAccepted);
     };
   }, [socket, showToast]);
 

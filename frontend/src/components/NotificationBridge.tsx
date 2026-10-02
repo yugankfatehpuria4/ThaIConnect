@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useSocket } from '@/context/SocketContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { SOCKET_EVENTS } from '@thalai/shared';
 
 // Turns real-time socket events into entries in the notification bell. Each user
 // only receives events targeted at their own room, so listening to both is safe:
@@ -21,11 +22,11 @@ export default function NotificationBridge() {
       addNotification(`Urgent: ${data?.bloodGroup || 'blood'} needed${data?.hospital ? ` at ${data.hospital}` : ''}`);
     };
 
-    socket.on('sos-accepted', onAccepted);
-    socket.on('sos-alert', onAlert);
+    socket.on(SOCKET_EVENTS.SOS_ACCEPTED, onAccepted);
+    socket.on(SOCKET_EVENTS.SOS_ALERT, onAlert);
     return () => {
-      socket.off('sos-accepted', onAccepted);
-      socket.off('sos-alert', onAlert);
+      socket.off(SOCKET_EVENTS.SOS_ACCEPTED, onAccepted);
+      socket.off(SOCKET_EVENTS.SOS_ALERT, onAlert);
     };
   }, [socket, addNotification]);
 

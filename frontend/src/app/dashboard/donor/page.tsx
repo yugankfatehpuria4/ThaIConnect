@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Activity, Droplet, Star, Clock, Download, ChevronRight } from 'lucide-react';
 import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
+import { SOCKET_EVENTS } from '@thalai/shared';
 
 type DonationRecord = {
   date: string;
@@ -41,8 +42,8 @@ export default function DonorDashboard() {
   useEffect(() => {
     if (!socket) return;
     const handleSOS = (data: Record<string, unknown>) => setSosList(prev => [...prev, data]);
-    socket.on('sos-alert', handleSOS);
-    return () => { socket.off('sos-alert', handleSOS); };
+    socket.on(SOCKET_EVENTS.SOS_ALERT, handleSOS);
+    return () => { socket.off(SOCKET_EVENTS.SOS_ALERT, handleSOS); };
   }, [socket]);
 
   useEffect(() => {

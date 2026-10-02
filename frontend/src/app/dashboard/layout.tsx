@@ -12,14 +12,7 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 import { SocketProvider } from '@/context/SocketContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { NotificationProvider } from '@/context/NotificationContext';
-
-type UserRole = 'patient' | 'donor' | 'admin';
-
-const validRoles: UserRole[] = ['patient', 'donor', 'admin'];
-
-function isUserRole(value: unknown): value is UserRole {
-  return typeof value === 'string' && validRoles.includes(value as UserRole);
-}
+import { isRole } from '@thalai/shared';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [sosOpen, setSosOpen] = useState(false);
@@ -34,7 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     // session cookie is absent, and every API route re-verifies the JWT +
     // role server-side (requireRole). The stored role is just a display hint.
     const localRole = typeof window !== 'undefined' ? localStorage.getItem('role') : null;
-    const userRole = isUserRole(localRole) ? localRole : null;
+    const userRole = isRole(localRole) ? localRole : null;
 
     if (!userRole) {
       // No session (e.g. after logout, or a reload with the cookie cleared) —

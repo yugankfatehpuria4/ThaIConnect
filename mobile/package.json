@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
+    "@thalai/shared": "file:../packages/shared",
     "expo": "~57.0.26",
     "expo-constants": "~57.0.20",
     "expo-dev-client": "~57.0.19",
@@ -28,6 +29,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "postinstall": "npm --prefix ../packages/shared install --include=dev --no-audit --no-fund && npm --prefix ../packages/shared run build",
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",

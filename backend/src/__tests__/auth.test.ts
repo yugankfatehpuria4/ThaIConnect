@@ -322,6 +322,18 @@ describe('Mobile device + profile routes', () => {
     expect(res.body.user.avail).toBe('Offline');
   });
 
+  it('POST /api/patient/donation-request asks for location instead of crashing when the patient has none', async () => {
+    // What Mongoose hands back for a patient who never shared a location.
+    UserMock.findById.mockResolvedValue({ ...patient, bloodGroup: 'A+', location: { coordinates: [] } });
+    const res = await request(app)
+      .post('/api/patient/donation-request')
+      .set('Authorization', 'Bearer t')
+      .send({ donorId: '0123456789abcdef01234567' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/location/i);
+  });
+
   it('PATCH /api/me/profile refuses availability for a patient', async () => {
     UserMock.findById.mockResolvedValue(patient);
     const res = await request(app)

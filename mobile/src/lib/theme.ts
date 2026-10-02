@@ -26,5 +26,4 @@ export const type = {
   caption: { fontSize: 12, color: colors.muted },
 };
 
-export const BLOOD_GROUPS = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'] as const;
-export type BloodGroup = (typeof BLOOD_GROUPS)[number];
+export { BLOOD_GROUPS, type BloodGroup } from '@thalai/shared';

@@ -2,13 +2,12 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, CheckCircle2, ChevronRight, X, Loader2 } from 'lucide-react';
+import { BLOOD_GROUPS } from '@thalai/shared';
 
 type SOSModalProps = {
   isOpen: boolean;
   onCloseAction: () => void;
 };
-
-const BLOOD_GROUPS = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
 
 export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
   const [step, setStep] = useState(0);

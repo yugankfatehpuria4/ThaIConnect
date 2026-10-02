@@ -182,6 +182,7 @@ status expect     probe
 | Where | What |
 |---|---|
 | `frontend/.../donor/page.tsx:28-31` | Initial SOS list = 2 fake alerts ("Rohan M.", "Anita V.", ids `demo1`/`demo2`) |
+| `frontend/.../donor/page.tsx:36` | `defaultDonationHistory`: a brand-new donor sees 5 fake donation rows (AIIMS Delhi, Safdarjung, …). Found during the M0 browser check |
 | `frontend/.../donor/achievements/page.tsx:252` | Fallback leaderboard of fake names (Priya K., Vikram M., …) |
 | `frontend/.../patient/ai-assistant/page.tsx:25` | Greeting hardcoded "Hello Rohan!" |
 | `frontend/.../patient/predictions/page.tsx:106-135` | `patientProfile` defaults (age 24, AIIMS Delhi, …) seed the form; `hbData` is a hardcoded Hb trend chart |

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
 import { AlertTriangle, UserCircle2, MapPin } from 'lucide-react';
+import { SOCKET_EVENTS } from '@thalai/shared';
 
 type SOSPayload = {
   sosId: string;
@@ -71,10 +72,10 @@ export default function SOSPopup() {
       }
     };
 
-    socket.on('sos-alert', handleAlert);
+    socket.on(SOCKET_EVENTS.SOS_ALERT, handleAlert);
 
     return () => {
-      socket.off('sos-alert', handleAlert);
+      socket.off(SOCKET_EVENTS.SOS_ALERT, handleAlert);
     };
   }, [socket]);
 

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { AlertCircle, CheckCircle2, Clock, MapPin, Bell } from 'lucide-react';
 import { useSocket } from '@/context/SocketContext';
+import { SOCKET_EVENTS } from '@thalai/shared';
 
 type SOSAlert = {
   _id: string;
@@ -65,8 +66,8 @@ export default function SOSAlertsPage() {
       };
       setAlerts(prev => [newAlert, ...prev]);
     };
-    socket.on('sos-alert', handleSOS);
-    return () => { socket.off('sos-alert', handleSOS); };
+    socket.on(SOCKET_EVENTS.SOS_ALERT, handleSOS);
+    return () => { socket.off(SOCKET_EVENTS.SOS_ALERT, handleSOS); };
   }, [socket]);
 
   const handleAccept = async (id: string) => {
