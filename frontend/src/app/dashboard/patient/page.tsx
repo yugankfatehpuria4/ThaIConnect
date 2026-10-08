@@ -6,6 +6,7 @@ import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
 import { renderFormattedText } from '@/utils/renderFormattedText';
 import { SOCKET_EVENTS } from '@thalai/shared';
+import { useUserLocation } from '@/hooks/useUserLocation';
 
 const MapComponent = dynamic(() => import('@/components/MapComponent'), { ssr: false });
 const DASHBOARD_RENDER_REFERENCE_TIME = Date.now();
@@ -59,7 +60,7 @@ export default function PatientDashboard() {
   const [chatTyping, setChatTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null);
-  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+  const { location: userLocation, status: locationStatus, retry: retryLocation } = useUserLocation();
   const [donors, setDonors] = useState<DonorMatch[]>([]);
   const [bloodFilter, setBloodFilter] = useState('all');
   const [radiusKm, setRadiusKm] = useState(750);
@@ -76,19 +77,6 @@ export default function PatientDashboard() {
       .catch(console.error);
   }
 
-  function fetchDonors(lat: number, lng: number) {
-    const token = localStorage.getItem('token') || '';
-    fetch(`/api/donors/nearby?lat=${lat}&lng=${lng}&maxDistance=10000`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data)) {
-          setDonors(data);
-        }
-      })
-      .catch(console.error);
-  }
 
   useEffect(() => {
     if (!socket) return;
@@ -111,31 +99,21 @@ export default function PatientDashboard() {
 
   useEffect(() => {
     fetchTimeline();
-
-    // Use a separate callback to avoid synchronous setState in effect
-    const setupLocation = () => {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const location = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-            setUserLocation(location);
-            fetchDonors(location.lat, location.lng);
-          },
-          () => {
-            const fallback = { lat: 28.6139, lng: 77.2090 };
-            setUserLocation(fallback);
-            fetchDonors(fallback.lat, fallback.lng);
-          }
-        );
-      } else {
-        const fallback = { lat: 28.6139, lng: 77.2090 };
-        setUserLocation(fallback);
-        fetchDonors(fallback.lat, fallback.lng);
-      }
-    };
-    
-    setupLocation();
   }, []);
+
+  // Look up real donors around the patient's real location (up to 100 km,
+  // the most the backend allows). No location means no fake search.
+  useEffect(() => {
+    if (!userLocation) return;
+    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=100000`, {
+      credentials: 'include',
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setDonors(data);
+      })
+      .catch(console.error);
+  }, [userLocation]);
 
   const latestHb = timeline?.history?.length
     ? timeline.history[timeline.history.length - 1]?.hb
@@ -322,16 +300,13 @@ export default function PatientDashboard() {
             <span className="text-red text-xs font-medium cursor-pointer" onClick={addTransfusion}>Add record</span>
           </div>
           <div className="relative pl-5 border-l-2 border-gray-100 flex flex-col gap-4">
-            {timeline?.history ? timeline.history.map((t, i) => (
+            {timeline?.history?.length ? timeline.history.map((t, i) => (
               <TimelineItem key={i} dot="bg-green" date={new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${i + 1}`} desc={`${t.units} units · ${t.hospital} · Hb ${t.hb}`} />
             )) : (
-              <>
-               <TimelineItem dot="bg-green" date="Mar 28, 2025" title="Transfusion #12" desc="2 units B+ · AIIMS Delhi · Hb 10.2" />
-               <TimelineItem dot="bg-green" date="Feb 14, 2025" title="Transfusion #11" desc="2 units B+ · Safdarjung · Hb 9.8" />
-              </>
+              <p className="text-xs text-gray-400">No transfusions recorded yet. Use “Add record” after each one.</p>
             )}
             {timeline?.nextTransfusion ? (
-              <TimelineItem dot="bg-red animate-sos-pulse" date={new Date(timeline.nextTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${(timeline.history?.length || 0) + 1} — ${(timeline.status || 'pending').toUpperCase()}`} desc={`Target: 2 units B+ · Cycle: ${timeline.avgCycle} days`} highlight />
+              <TimelineItem dot="bg-red animate-sos-pulse" date={new Date(timeline.nextTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${(timeline.history?.length || 0) + 1} — ${(timeline.status || 'pending').toUpperCase()}`} desc={`Estimated from a ${timeline.avgCycle}-day cycle`} highlight />
             ) : null}
           </div>
         </div>
@@ -344,7 +319,7 @@ export default function PatientDashboard() {
              <span className="chip chip-green"><span className="chip-dot"></span>{filteredDonors.filter((entry) => entry.status === 'Available').length} Active</span>
           </div>
           <div className="flex-1 w-full rounded-xl overflow-hidden relative border border-gray-200">
-            <MapComponent userLocation={userLocation} donors={filteredDonors} />
+            <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} />
           </div>
         </div>
 

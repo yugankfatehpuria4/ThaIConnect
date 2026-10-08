@@ -41,3 +41,31 @@ browser (logged in as test patient, then test donor):
 ```
 
 **Noted for later milestones:** the donor dashboard still shows hardcoded demo history and SOS alerts (baseline mock data; removal is part of M4/M6).
+
+## M1: Backend security and access control ✅ DONE
+
+**What changed**
+- Every route declares who may call it. `requireRole` records its allowed roles so a test can check them; "any signed-in user" routes say so explicitly.
+- Closed 3 gaps: patients could call donor-only routes (`/donor/dashboard`, `/history`, `/export-*`).
+- `/match` no longer reads a role sent by the client; only the database role counts.
+- Validation added to every route that changes data (SOS, AI chat, push token removal, admin user update, ML prediction input).
+- Admins can't demote or delete their own account; a duplicate email on admin update returns 409.
+- Fixed: `/donor/export-csv` crashed for a donor with no donations.
+
+**Evidence**
+```
+backend jest → Tests: 100 passed (80 new access/validation tests)
+  route inventory: every non-public route requires sign-in and declares roles → PASS
+  roles match the written access policy (35 routes) → PASS
+  mutation check: removing one guard → 2 failures; restored → 80/80
+scripts/security-probes.mjs (live) → 17/17 PASS, e.g.
+  403 patient → GET /donor/dashboard · 403 donor claims admin in a header → GET /users
+  400 sign up as admin · 401 forged token · 400 incompatible donor (B+ → A+)
+scripts/web-smoke.mjs → 7/7 PASS · web build PASS · web lint 0 problems
+```
+
+## Demo-readiness fixes (outside the milestone plan, done for the professor demo)
+- Removed every fake record shown to users: donor dashboard SOS alerts/stats/history/badges, achievements points/leaderboard/history, the "Hello Rohan" greeting, patient timeline transfusions, and the backend's mock donors.
+- Real location on the map: live device position (or the account's saved one), accuracy circle, real donors within 100 km; no more silent Delhi fallback.
+- "Download app" button on the landing page header detects Mac / Android and offers the app file from `public/downloads/` when it exists ("Coming soon" until then).
+- AI assistant switched to Groq (`llama-3.3-70b-versatile`); the key goes in `ai-service/.env`.

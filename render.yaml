@@ -61,11 +61,11 @@ services:
       - key: PORT
         value: 5001
       - key: OPENAI_BASE_URL
-        value: https://api.x.ai/v1
+        value: https://api.groq.com/openai/v1
       - key: AI_CHAT_MODEL
-        value: grok-3
+        value: llama-3.3-70b-versatile
       - key: OPENAI_API_KEY
-        sync: false          # xAI key
+        sync: false          # Groq key (gsk_...)
       - key: AI_SERVICE_API_KEY
         sync: false          # same value as the backend's AI_SERVICE_API_KEY
       - key: BACKEND_ORIGINS

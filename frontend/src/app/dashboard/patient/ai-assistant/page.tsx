@@ -22,15 +22,24 @@ function getTime() {
 
 export default function AIAssistantPage() {
   const [messages, setMessages] = useState<Message[]>([
-    { sender: 'AI', text: "Hello Rohan! 👋 I'm your ThalAI Health Assistant. I'm trained to help with thalassemia-related questions, transfusion reminders, medication guidance, and emotional support.\n\nFeel free to ask me anything, or use the quick questions below to get started!", time: '' },
+    { sender: 'AI', text: "Hello! 👋 I'm your ThalAI Health Assistant. I'm trained to help with thalassemia-related questions, transfusion reminders, medication guidance, and emotional support.\n\nFeel free to ask me anything, or use the quick questions below to get started!", time: '' },
   ]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const chatRef = useRef<HTMLDivElement>(null);
 
-  // Set the initial timestamp only after hydration to avoid mismatch
+  // Set the timestamp and greet the signed-in user by name after hydration.
   useEffect(() => {
-    setMessages(prev => prev.map(m => m.time === '' ? { ...m, time: getTime() } : m));
+    let firstName = '';
+    try {
+      const stored = JSON.parse(localStorage.getItem('user') || '{}');
+      firstName = String(stored.name || '').trim().split(' ')[0];
+    } catch {}
+    setMessages(prev => prev.map(m => m.time === '' ? {
+      ...m,
+      time: getTime(),
+      text: firstName ? m.text.replace('Hello!', `Hello ${firstName}!`) : m.text,
+    } : m));
   }, []);
 
   useEffect(() => {

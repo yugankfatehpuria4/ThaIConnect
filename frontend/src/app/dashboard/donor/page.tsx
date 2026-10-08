@@ -15,28 +15,18 @@ type DonationRecord = {
   unitsDonated?: number;
 };
 
-const defaultDonationHistory: DonationRecord[] = [
-  { date: '2025-02-28', location: 'AIIMS Delhi', type: 'Whole blood', recipientType: 'Thalassemia patient', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2024-11-15', location: 'Safdarjung', type: 'Whole blood', recipientType: 'Emergency SOS', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2024-08-03', location: 'Apollo Delhi', type: 'Platelets', recipientType: 'Thalassemia patient', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2024-05-20', location: 'Max Hospital', type: 'Plasma', recipientType: 'Post-surgery recovery', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2025-05-25', location: 'AIIMS Delhi', type: 'Whole blood', recipientType: 'Pending match', status: 'Scheduled', verified: false, unitsDonated: 1 },
-];
-
 export default function DonorDashboard() {
   const { socket } = useSocket();
   const { showToast } = useToast();
-  const [sosList, setSosList] = useState<Array<Record<string, unknown>>>([
-    { sosId: 'demo1', bloodGroup: 'B+', hospital: 'AIIMS Delhi', patientName: 'Rohan M.' },
-    { sosId: 'demo2', bloodGroup: 'O-', hospital: 'Safdarjung Hospital', patientName: 'Anita V.' },
-  ]);
+  // Everything below starts empty and is filled from the backend.
+  const [sosList, setSosList] = useState<Array<Record<string, unknown>>>([]);
   const [dashboard, setDashboard] = useState<Record<string, unknown>>({
-    totalDonations: 7, daysUntilEligible: 56, responseRate: '94%', impactPoints: 1260
+    totalDonations: 0, daysUntilEligible: 0, responseRate: '0%', impactPoints: 0
   });
-  const [history, setHistory] = useState<DonationRecord[]>(defaultDonationHistory);
+  const [history, setHistory] = useState<DonationRecord[]>([]);
   const [achievements, setAchievements] = useState<Record<string, unknown>>({
-    badges: ['First Drop', 'SOS Hero', '5 Lives Saved'],
-    milestones: { bronze: true, silver: false, gold: false }
+    badges: [],
+    milestones: { bronze: false, silver: false, gold: false }
   });
 
   useEffect(() => {
@@ -57,9 +47,15 @@ export default function DonorDashboard() {
     fetch('/api/donor/history', { headers: fetchHeaders })
       .then(res => res.json())
       .then(data => {
-        if (Array.isArray(data) && data.length > 0) {
-          setHistory(data as DonationRecord[]);
-        }
+        if (Array.isArray(data)) setHistory(data as DonationRecord[]);
+      })
+      .catch(console.error);
+
+    // Open emergencies this donor can still answer.
+    fetch('/api/donor/sos-alerts', { headers: fetchHeaders })
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setSosList(data);
       })
       .catch(console.error);
 
@@ -72,13 +68,6 @@ export default function DonorDashboard() {
   const respondSOS = async (sosId: string, response: string) => {
     const heroToast = () =>
       showToast('✅ You accepted — the patient has been notified. Thank you for saving a life! 🩸', 'success', 8000);
-
-    // If it's a mock ID (e.g. 'demo1'), handle it entirely on the frontend
-    if (!/^[a-f\d]{24}$/i.test(sosId)) {
-      setSosList(prev => prev.filter(s => String(s.sosId || s._id || '') !== sosId));
-      if (response === 'accepted') heroToast();
-      return;
-    }
 
     try {
       const res = await fetch('/api/sos/respond', {

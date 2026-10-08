@@ -5,7 +5,9 @@ import DonorProfile from '../models/DonorProfile';
 import Donation from '../models/Donation';
 import Achievement from '../models/Achievement';
 import SOSAlert from '../models/SOSAlert';
-import { authMiddleware } from './api';
+import { authMiddleware, requireRole } from './api';
+
+const donorOnly = requireRole('donor');
 
 const router = Router();
 
@@ -27,7 +29,7 @@ function calculateResponseRate(profile: any) {
 }
 
 // 1. Dashboard Metrics — returns real data, no fake seeding (issue #11)
-router.get('/dashboard', authMiddleware, async (req: Request, res: Response) => {
+router.get('/dashboard', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const donor = await DonorProfile.findOne({ userId: user._id });
@@ -45,7 +47,7 @@ router.get('/dashboard', authMiddleware, async (req: Request, res: Response) => 
 });
 
 // 2. Donation History — returns real data, no fake seeding (issue #12)
-router.get('/history', authMiddleware, async (req: Request, res: Response) => {
+router.get('/history', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const limit = Math.min(Math.max(Math.floor(Number(req.query.limit)) || 100, 1), 200);
@@ -58,7 +60,7 @@ router.get('/history', authMiddleware, async (req: Request, res: Response) => {
 });
 
 // 3. Export PDF
-router.get('/export-pdf', authMiddleware, async (req: Request, res: Response) => {
+router.get('/export-pdf', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const data = await Donation.find({ donorId: user._id }).sort({ date: -1 });
@@ -97,7 +99,7 @@ router.get('/export-pdf', authMiddleware, async (req: Request, res: Response) =>
 });
 
 // 4. Export CSV — upgraded from alpha json2csv (issue #29)
-router.get('/export-csv', authMiddleware, async (req: Request, res: Response) => {
+router.get('/export-csv', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const data = await Donation.find({ donorId: user._id }).lean();
@@ -111,7 +113,9 @@ router.get('/export-csv', authMiddleware, async (req: Request, res: Response) =>
       Verified: d.verified ? 'Yes' : 'No',
     }));
 
-    const parser = new Parser();
+    // Pass the columns explicitly so a donor with no donations yet gets an
+    // empty CSV instead of an error.
+    const parser = new Parser({ fields: ['Date', 'Location', 'Type', 'Recipient', 'Status', 'Units', 'Verified'] });
     const csv = parser.parse(formattedData);
     res.header('Content-Type', 'text/csv');
     res.attachment('donation-history.csv');
@@ -122,7 +126,7 @@ router.get('/export-csv', authMiddleware, async (req: Request, res: Response) =>
 });
 
 // 5. Achievement System
-router.get('/achievements', authMiddleware, async (req: Request, res: Response) => {
+router.get('/achievements', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const profile = await DonorProfile.findOneAndUpdate(
@@ -166,10 +170,9 @@ router.get('/achievements', authMiddleware, async (req: Request, res: Response) 
 });
 
 // 6. Active SOS for donors
-router.get('/sos-alerts', authMiddleware, async (req: Request, res: Response) => {
+router.get('/sos-alerts', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
-    if (user.role !== 'donor') return res.status(403).json({ error: 'Only donors can view SOS alerts' });
 
     const sosList = await SOSAlert.find({
       status: 'active',
@@ -185,7 +188,7 @@ router.get('/sos-alerts', authMiddleware, async (req: Request, res: Response) =>
 });
 
 // 7. Leaderboard — now requires auth (was exposing donor names + userIds to anyone)
-router.get('/leaderboard', authMiddleware, async (req: Request, res: Response) => {
+router.get('/leaderboard', authMiddleware, requireRole('donor', 'admin'), async (req: Request, res: Response) => {
   try {
     const topDonors = await DonorProfile.find().populate('userId', 'name').sort({ impactPoints: -1 }).limit(5);
     const leaderboard = topDonors.map((donor, index) => {

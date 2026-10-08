@@ -38,28 +38,17 @@ type DonationRecord = {
   unitsDonated?: number;
 };
 
-const defaultAchievementHistory: DonationRecord[] = [
-  { date: '2025-02-28', location: 'AIIMS Delhi', type: 'Whole blood', recipientType: 'Thalassemia patient', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2024-11-15', location: 'Safdarjung Hospital', type: 'Whole blood', recipientType: 'Emergency SOS', status: 'Completed', verified: true, unitsDonated: 1 },
-  { date: '2024-08-03', location: 'Apollo Delhi', type: 'Platelets', recipientType: 'Thalassemia patient', status: 'Completed', verified: true, unitsDonated: 1 },
-];
-
 export default function AchievementsPage() {
-  const [currentPoints, setCurrentPoints] = useState(1260);
-  const [badges, setBadges] = useState<Badge[]>(
-    allBadges.map(b => ({
-      ...b,
-      earned: ['First Drop', 'SOS Hero', '5 Lives Saved', 'Perfect Match'].includes(b.label),
-    }))
-  );
-  const [milestonesData, setMilestonesData] = useState({ bronze: true, silver: true, gold: false });
+  // Starts empty; real points, badges and history come from the backend.
+  const [currentPoints, setCurrentPoints] = useState(0);
+  const [badges, setBadges] = useState<Badge[]>(allBadges.map(b => ({ ...b, earned: false })));
+  const [milestonesData, setMilestonesData] = useState({ bronze: false, silver: false, gold: false });
   const [userName, setUserName] = useState('You');
   const [apiError, setApiError] = useState<string | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   
-  // Default data as donation history in the achievements section
-  const [history, setHistory] = useState<DonationRecord[]>(defaultAchievementHistory);
+  const [history, setHistory] = useState<DonationRecord[]>([]);
 
   useEffect(() => {
     // Get logged-in user's name and ID
@@ -127,7 +116,7 @@ export default function AchievementsPage() {
           }
         }
       } catch {
-        setApiError('Could not load live achievement data. Showing cached defaults.');
+        setApiError('Could not load your achievements. Please refresh the page.');
       }
     };
 
@@ -248,28 +237,14 @@ export default function AchievementsPage() {
               );
             })
           ) : (
-            [
-              { rank: 1, name: 'Priya K.', points: 3450, badge: '👑' },
-              { rank: 2, name: 'Vikram M.', points: 2820, badge: '🥈' },
-              { rank: 3, name: `You (${userName})`, points: currentPoints, badge: '🥉', isYou: true },
-              { rank: 4, name: 'Deepika R.', points: 980, badge: '' },
-              { rank: 5, name: 'Amit T.', points: 750, badge: '' },
-            ].map(entry => (
-              <div key={entry.rank} className={`flex items-center gap-3 p-3 rounded-xl ${entry.isYou ? 'bg-red-glow/20 border border-red/20' : 'bg-gray-50'}`}>
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${entry.rank <= 3 ? 'bg-amber-bg text-amber' : 'bg-gray-200 text-gray-500'}`}>
-                  {entry.badge || entry.rank}
-                </div>
-                <div className="flex-1">
-                  <span className={`text-sm font-semibold ${entry.isYou ? 'text-red' : 'text-gray-800'}`}>{entry.name}</span>
-                </div>
-                <span className="text-sm font-bold text-gray-800">{entry.points.toLocaleString()} pts</span>
-              </div>
-            ))
+            <p className="py-6 text-center text-sm text-gray-400">
+              No donors on the leaderboard yet. Points are earned by completing donations.
+            </p>
           )}
         </div>
       </div>
 
-      {/* Donation History (Default Data) */}
+      {/* Donation history */}
       <div className="card mt-4">
         <h2 className="text-lg font-bold text-gray-800 mb-4">Recent Donations Driving Achievements</h2>
         <div className="overflow-x-auto">
@@ -284,6 +259,9 @@ export default function AchievementsPage() {
               </tr>
             </thead>
             <tbody className="text-gray-800">
+              {history.length === 0 && (
+                <tr><td colSpan={5} className="py-6 text-center text-gray-400">No donations recorded yet.</td></tr>
+              )}
               {history.map((h, i) => (
                 <tr key={i} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
                   <td className="py-3 font-medium">{new Date(h.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</td>

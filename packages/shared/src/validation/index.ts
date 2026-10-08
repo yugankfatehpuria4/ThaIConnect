@@ -46,6 +46,10 @@ export const PushTokenSchema = z.object({
   platform: z.enum(['ios', 'android']),
 });
 
+export const PushTokenRemoveSchema = z.object({
+  token: z.string().min(1, 'token is required').max(300),
+});
+
 export const ProfileUpdateSchema = z
   .object({
     bloodGroup: z.enum(BLOOD_GROUPS).optional(),
@@ -53,3 +57,66 @@ export const ProfileUpdateSchema = z
     phone: z.string().trim().max(20).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, 'No profile fields provided');
+
+const blankAsMissing = (v: unknown) => (v === '' || v === null ? undefined : v);
+
+export const SosCreateSchema = z.object({
+  // Left out → the backend uses the patient's own blood group.
+  bloodGroup: z.preprocess(blankAsMissing, z.enum(BLOOD_GROUPS).optional()),
+  hospital: z.preprocess(blankAsMissing, z.string().trim().max(200).optional()),
+});
+
+export const ChatMessageSchema = z.object({
+  message: z.string().trim().min(1, 'message is required').max(2000, 'Message is too long'),
+});
+
+// Fields an admin may edit on a user. Unknown fields are dropped.
+export const AdminUserUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100).optional(),
+    email: z.string().email().optional(),
+    role: z.enum(['patient', 'donor', 'admin']).optional(),
+    bloodGroup: z.enum(BLOOD_GROUPS).optional(),
+    avail: z.enum(AVAILABILITY).optional(),
+    lastDonated: z.coerce.date().optional(),
+    donationsCount: z.coerce.number().int().min(0).max(1000).optional(),
+    score: z.coerce.number().min(0).max(100).optional(),
+    initials: z.string().trim().max(4).optional(),
+    location: z
+      .object({
+        type: z.literal('Point'),
+        coordinates: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]), // [lng, lat]
+      })
+      .optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'No allowed fields provided for update');
+
+// Blank form fields arrive as '' or null; treat them as "not provided" so the
+// AI service can apply its own defaults (or say the field is required).
+const optionalNumber = (min: number, max: number) =>
+  z.preprocess(blankAsMissing, z.coerce.number().min(min).max(max).optional());
+
+// CBC values sent for an ML prediction. Only types and sensible ranges are
+// checked here; the AI service decides which fields are required.
+export const PredictionInputSchema = z.object({
+  age: optionalNumber(0, 120),
+  gender: z.string().trim().max(20).optional(),
+  hemoglobin: optionalNumber(0, 25),
+  rbc: optionalNumber(0, 15),
+  mcv: optionalNumber(0, 200),
+  mch: optionalNumber(0, 100),
+  mchc: optionalNumber(0, 100),
+  rdw: optionalNumber(0, 60),
+  hct: optionalNumber(0, 100),
+  platelets: optionalNumber(0, 2000),
+  ferritin: optionalNumber(0, 20000),
+  wbc: optionalNumber(0, 500),
+  lymp: optionalNumber(0, 100),
+  neutp: optionalNumber(0, 100),
+  lymn: optionalNumber(0, 100),
+  neutn: optionalNumber(0, 100),
+  pdw: optionalNumber(0, 100),
+  pct: optionalNumber(0, 10),
+  tlc: optionalNumber(0, 500),
+  avg_cycle_days: optionalNumber(1, 365),
+});

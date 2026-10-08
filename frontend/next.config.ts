@@ -13,18 +13,28 @@ const repoRoot = path.join(appRoot, '..');
 const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://127.0.0.1:5002')
   .replace(/\/$/, '');
 
-const nextConfig: NextConfig = {
-  turbopack: {
-    root: repoRoot,
-  },
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiBaseUrl}/api/:path*`,
+// DESKTOP_EXPORT=1 builds plain static files for the Electron desktop app
+// (see desktop/). Static export can't use rewrites; in the desktop app the
+// Electron main process forwards /api calls to the backend instead.
+const buildingForDesktop = process.env.DESKTOP_EXPORT === '1';
+
+const nextConfig: NextConfig = buildingForDesktop
+  ? {
+      turbopack: { root: repoRoot },
+      output: 'export',
+      distDir: 'out-desktop',
+      trailingSlash: true,
+    }
+  : {
+      turbopack: { root: repoRoot },
+      async rewrites() {
+        return [
+          {
+            source: '/api/:path*',
+            destination: `${apiBaseUrl}/api/:path*`,
+          },
+        ];
       },
-    ];
-  },
-};
+    };
 
 export default nextConfig;

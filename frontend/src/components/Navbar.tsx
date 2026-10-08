@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 // import { useRouter } from 'next/navigation';
 import SOSModal from './SOSModal';
+import DownloadAppButton from './DownloadAppButton';
 
 export default function Navbar() {
   // const router = useRouter();
@@ -36,6 +37,7 @@ export default function Navbar() {
 
           {/* CTA Buttons */}
           <div className="flex items-center gap-3">
+            <DownloadAppButton />
             <button
               onClick={onSOSClick}
               className="text-sm font-semibold text-white bg-red hover:bg-red-dark px-5 py-2.5 rounded-xl shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35 transition-all active:scale-95"

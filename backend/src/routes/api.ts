@@ -9,7 +9,6 @@ import { z } from 'zod';
 import User from '../models/User';
 import SOSAlert from '../models/SOSAlert';
 import Appointment from '../models/Appointment';
-import mockDonors from '../data/mockDonors';
 import { matchDonors } from '../services/matchingService';
 import { BloodGroup, DonorProfile, PatientInput } from '../types/matching';
 import { isEmailServiceConfigured, sendEmail } from '../services/emailService';
@@ -19,12 +18,17 @@ import { calculateScore } from '../services/scoring';
 import { sendSMS, sendWhatsApp } from '../services/notify';
 import { sendPushToUsers } from '../services/push';
 import {
+  AdminUserUpdateSchema,
   AppointmentInputSchema,
+  ChatMessageSchema,
   LocationSchema,
   LoginSchema,
+  PredictionInputSchema,
   ProfileUpdateSchema,
+  PushTokenRemoveSchema,
   PushTokenSchema,
   RegisterSchema,
+  SosCreateSchema,
   TimelineEntrySchema,
 } from '@thalai/shared';
 
@@ -68,22 +72,23 @@ function issueAuthCookie(res: Response, token: string) {
   res.cookie(AUTH_COOKIE, token, { ...authCookieOptions(), maxAge: AUTH_COOKIE_MAX_AGE });
 }
 
-// ─── Mobile sessions ─────────────────────────────────────────────────────────
-// The donor mobile app has no browser cookie jar, so it identifies itself with
-// `X-Client-Type: mobile` and receives the JWT in the response body, which it
-// keeps in the OS secure store (Keychain / Keystore) and sends as a Bearer
-// header. Web clients are unchanged: cookie only, token never in the body.
-// Mobile sessions last longer so a donor stays reachable without re-login.
+// ─── App sessions (mobile + desktop) ─────────────────────────────────────────
+// The phone and desktop apps have no browser cookie jar, so they send
+// `X-Client-Type: mobile` or `desktop` and get the JWT in the response body.
+// They keep it in the OS secure store (Keychain / Keystore) and send it as a
+// Bearer header. Web clients are unchanged: cookie only, token never in the body.
+// App sessions last longer so a donor stays reachable without re-login.
 const MOBILE_TOKEN_TTL = '30d';
 
-function isMobileClient(req: Request): boolean {
-  return req.get('x-client-type') === 'mobile';
+function isAppClient(req: Request): boolean {
+  const clientType = req.get('x-client-type');
+  return clientType === 'mobile' || clientType === 'desktop';
 }
 
 // Signs the session JWT and delivers it the way the calling client expects.
-// Returns the token only for mobile clients (so it can go in the body).
+// Returns the token only for app clients (so it can go in the body).
 function startSession(req: Request, res: Response, user: { _id: unknown; role: string }): string | undefined {
-  if (isMobileClient(req)) {
+  if (isAppClient(req)) {
     return jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: MOBILE_TOKEN_TTL });
   }
   const token = jwt.sign({ id: user._id, role: user.role }, JWT_SECRET, { expiresIn: '24h' });
@@ -187,17 +192,24 @@ export const authMiddleware = async (req: Request, res: Response, next: Function
   }
 };
 
-const requireRole = (...roles: Array<'patient' | 'donor' | 'admin'>) => (
-  req: Request,
-  res: Response,
-  next: Function,
-) => {
-  const user = (req as AuthenticatedRequest).user;
-  if (!user || !roles.includes(user.role)) {
-    return res.status(403).json({ error: 'Forbidden' });
-  }
-  return next();
+type Role = 'patient' | 'donor' | 'admin';
+
+// The role always comes from the database user loaded by authMiddleware, never
+// from the token or the request. The allowed roles are kept on the guard so the
+// route inventory test can check that every route declares who may call it.
+export const requireRole = (...roles: Role[]) => {
+  const guard = (req: Request, res: Response, next: Function) => {
+    const user = (req as AuthenticatedRequest).user;
+    if (!user || !roles.includes(user.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+    return next();
+  };
+  return Object.assign(guard, { roles });
 };
+
+// For routes every signed-in user may call (their own profile, location, chat).
+const anyRole = requireRole('patient', 'donor', 'admin');
 
 // Verify a short-lived Socket.IO handshake ticket (see /auth/socket-ticket).
 // Returns the authenticated identity or null — the socket layer trusts this,
@@ -231,12 +243,10 @@ function parseQueryOrBody(req: Request) {
   const rawBG = req.query.bloodGroup || (req.body as any)?.bloodGroup;
   const rawLat = req.query.lat || (req.body as any)?.lat;
   const rawLng = req.query.lng || (req.body as any)?.lng;
-  const rawRole = req.query.requesterRole || (req.body as any)?.requesterRole;
   return {
     bloodGroup: rawBG != null ? String(rawBG).toUpperCase() : undefined,
     lat: rawLat != null ? Number(rawLat) : undefined,
     lng: rawLng != null ? Number(rawLng) : undefined,
-    requesterRole: rawRole != null ? String(rawRole).toLowerCase() : undefined,
   };
 }
 
@@ -362,13 +372,17 @@ router.post('/auth/logout', (_req: Request, res: Response) => {
 
 // Current session — lets the frontend confirm auth and fetch the user record
 // without any token living in JavaScript.
-router.get('/auth/me', authMiddleware, (req: Request, res: Response) => {
+router.get('/auth/me', authMiddleware, anyRole, (req: Request, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
+  const coords = user.location?.coordinates;
+  const hasLocation = Array.isArray(coords) && coords.length >= 2;
   return res.json({
     user: {
       id: user._id, name: user.name, role: user.role, email: user.email,
       phone: user.phone, bloodGroup: user.bloodGroup, avail: user.avail,
-      lastDonated: user.lastDonated, hasLocation: Boolean(user.location?.coordinates?.length),
+      lastDonated: user.lastDonated, hasLocation,
+      // The user's own last saved position (GeoJSON stores [lng, lat]).
+      location: hasLocation ? { lat: coords[1], lng: coords[0] } : null,
     },
   });
 });
@@ -376,7 +390,7 @@ router.get('/auth/me', authMiddleware, (req: Request, res: Response) => {
 // Short-lived ticket to authenticate the (cross-origin) Socket.IO handshake.
 // The httpOnly session cookie can't reach the socket's origin, so we mint a
 // 60-second, single-purpose token the client passes in the handshake `auth`.
-router.get('/auth/socket-ticket', authMiddleware, (req: Request, res: Response) => {
+router.get('/auth/socket-ticket', authMiddleware, anyRole, (req: Request, res: Response) => {
   const user = (req as AuthenticatedRequest).user;
   const ticket = jwt.sign(
     { id: user._id, role: user.role, purpose: 'socket' },
@@ -390,7 +404,7 @@ router.get('/auth/socket-ticket', authMiddleware, (req: Request, res: Response) 
 // without this a patient can't send an SOS (needs an origin) and a donor is
 // never matched by the $near query. The frontend calls this once it has the
 // browser geolocation.
-router.post('/me/location', authMiddleware, async (req: Request, res: Response) => {
+router.post('/me/location', authMiddleware, anyRole, async (req: Request, res: Response) => {
   const parsed = LocationSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: 'Valid lat and lng are required' });
@@ -407,7 +421,7 @@ router.post('/me/location', authMiddleware, async (req: Request, res: Response) 
 // belongs to exactly one account: if another user signed in on this phone
 // earlier, the token moves to the current user so they don't get each other's
 // medical alerts.
-router.post('/me/push-token', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+router.post('/me/push-token', authMiddleware, requireRole('patient', 'donor'), generalLimiter, async (req: Request, res: Response) => {
   const parsed = PushTokenSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid push token' });
@@ -426,9 +440,12 @@ router.post('/me/push-token', authMiddleware, generalLimiter, async (req: Reques
 });
 
 // Unregister on sign-out, so a logged-out phone stops receiving SOS alerts.
-router.delete('/me/push-token', authMiddleware, async (req: Request, res: Response) => {
-  const token = typeof req.body?.token === 'string' ? req.body.token : '';
-  if (!token) return res.status(400).json({ error: 'token is required' });
+router.delete('/me/push-token', authMiddleware, requireRole('patient', 'donor'), async (req: Request, res: Response) => {
+  const parsed = PushTokenRemoveSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'token is required' });
+  }
+  const { token } = parsed.data;
   const user = (req as AuthenticatedRequest).user;
   try {
     await User.findByIdAndUpdate(user._id, { $pull: { pushTokens: { token } } }).exec();
@@ -451,7 +468,7 @@ router.patch('/me/profile', authMiddleware, requireRole('donor', 'patient'), asy
     return res.status(403).json({ error: 'Only donors have an availability status' });
   }
   try {
-    const updated = await User.findByIdAndUpdate(user._id, parsed.data, { new: true, runValidators: true })
+    const updated = await User.findByIdAndUpdate(user._id, parsed.data, { returnDocument: 'after', runValidators: true })
       .select('name role email phone bloodGroup avail lastDonated').exec();
     return res.json({ user: updated });
   } catch {
@@ -462,7 +479,7 @@ router.patch('/me/profile', authMiddleware, requireRole('donor', 'patient'), asy
 // ─── User / Donor Routes ──────────────────────────────────────────────────────
 
 // Get all donors — now requires auth (issue #3)
-router.get('/donors', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+router.get('/donors', authMiddleware, requireRole('patient', 'admin'), generalLimiter, async (req: Request, res: Response) => {
   try {
     const { limit, skip } = parsePagination(req);
     const donors = await User.find({ role: 'donor' })
@@ -494,15 +511,24 @@ router.put('/users/:id', authMiddleware, requireRole('admin'), async (req: Reque
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return res.status(400).json({ error: 'Invalid user id' });
   }
-  const allowedKeys = new Set(['name', 'email', 'role', 'bloodGroup', 'location', 'avail', 'lastDonated', 'donationsCount', 'score', 'initials']);
-  const updates = Object.fromEntries(
-    Object.entries(req.body || {}).filter(([key]) => allowedKeys.has(key)),
-  );
-  if (Object.keys(updates).length === 0) {
-    return res.status(400).json({ error: 'No allowed fields provided for update' });
+  const parsed = AdminUserUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid user update' });
   }
+  const updates = parsed.data;
+
+  // Stop an admin from locking everyone out by demoting their own account.
+  const admin = (req as AuthenticatedRequest).user;
+  if (String(admin._id) === id && updates.role && updates.role !== 'admin') {
+    return res.status(400).json({ error: "You can't remove your own admin role." });
+  }
+
   try {
-    const updated = await User.findByIdAndUpdate(id, updates, { new: true, runValidators: true }).select('-password').exec();
+    if (updates.email) {
+      const taken = await User.findOne({ email: updates.email.toLowerCase(), _id: { $ne: id } }).exec();
+      if (taken) return res.status(409).json({ error: 'Another account already uses this email.' });
+    }
+    const updated = await User.findByIdAndUpdate(id, updates, { returnDocument: 'after', runValidators: true }).select('-password').exec();
     if (!updated) return res.status(404).json({ error: 'User not found' });
     res.json(updated);
   } catch {
@@ -515,6 +541,9 @@ router.delete('/users/:id', authMiddleware, requireRole('admin'), async (req: Re
   const id = String(req.params.id || '');
   if (!mongoose.Types.ObjectId.isValid(id)) {
     return res.status(400).json({ error: 'Invalid user id' });
+  }
+  if (String((req as AuthenticatedRequest).user._id) === id) {
+    return res.status(400).json({ error: "You can't delete your own account while signed in as admin." });
   }
   try {
     const deleted = await User.findByIdAndDelete(id).exec();
@@ -589,6 +618,10 @@ router.post('/seed', authMiddleware, requireRole('admin'), async (req: Request, 
 router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (req: Request, res: Response) => {
   const patient = (req as any).user;
   const io = (req as any).io;
+  const parsed = SosCreateSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid SOS request' });
+  }
 
   try {
     // Only block if there's an ACTIVE (unresolved) recent SOS
@@ -608,8 +641,8 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
     }
     const [patientLng, patientLat] = patientCoords;
 
-    const requestedBlood = req.body?.bloodGroup;
-    const bloodNeeded: BloodGroup | null = isBloodGroup(requestedBlood)
+    const requestedBlood = parsed.data.bloodGroup;
+    const bloodNeeded: BloodGroup | null = requestedBlood
       ? requestedBlood
       : isBloodGroup(patient.bloodGroup)
         ? patient.bloodGroup
@@ -652,7 +685,7 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
       bloodGroup: bloodNeeded,
       // patient.location is guaranteed present here (validated above) — no fake fallback.
       location: patient.location,
-      hospital: (typeof req.body.hospital === 'string' && req.body.hospital.trim()) || 'Not specified',
+      hospital: parsed.data.hospital || 'Not specified',
       requestType: 'sos',
       // The background sweeper escalates to the hospital if still unaccepted after 30s.
       escalateAt: new Date(Date.now() + 30 * 1000),
@@ -850,7 +883,7 @@ router.get('/sos', authMiddleware, requireRole('admin', 'patient'), async (req: 
 });
 
 // ─── Donor Profile ────────────────────────────────────────────────────────────
-router.get('/donors/:id/profile', authMiddleware, async (req: Request, res: Response) => {
+router.get('/donors/:id/profile', authMiddleware, requireRole('patient', 'admin'), async (req: Request, res: Response) => {
   try {
     const donor = await User.findOne({ _id: req.params.id, role: 'donor' })
       .select('name bloodGroup avail location lastDonated donationsCount score initials email')
@@ -874,7 +907,7 @@ router.get('/donors/:id/profile', authMiddleware, async (req: Request, res: Resp
 });
 
 // Nearby donors — now requires auth (issue #5)
-router.get('/donors/nearby', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+router.get('/donors/nearby', authMiddleware, requireRole('patient', 'admin'), generalLimiter, async (req: Request, res: Response) => {
   const { lat, lng, bloodGroup, maxDistance = 10000 } = req.query;
   const latNum = Number(lat);
   const lngNum = Number(lng);
@@ -941,40 +974,33 @@ router.get('/donors/nearby', authMiddleware, generalLimiter, async (req: Request
 });
 
 // ─── Matching Routes — now requires auth (issue #4) ───────────────────────────
-router.get('/match', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
-  const { bloodGroup, lat, lng, requesterRole } = parseQueryOrBody(req);
+router.get('/match', authMiddleware, requireRole('patient', 'admin'), generalLimiter, async (req: Request, res: Response) => {
+  const { bloodGroup, lat, lng } = parseQueryOrBody(req);
   if (!isBloodGroup(bloodGroup) || typeof lat !== 'number' || typeof lng !== 'number' || Number.isNaN(lat) || Number.isNaN(lng)) {
     return res.status(400).json({ success: false, error: 'Invalid query. Use GET /api/match?bloodGroup=A%2B&lat=28.6139&lng=77.2090' });
   }
-  const requester = (req as AuthenticatedRequest).user;
-  if (requester?.role === 'donor' || requesterRole === 'donor') return res.status(403).json({ success: false, error: 'Donor accounts cannot request donor matching.' });
 
   try {
     const dbDonors = await User.find({ role: 'donor' }).lean().exec();
     const normalizedDonors = dbDonors.map(mapUserToDonorProfile).filter((d): d is DonorProfile => d !== null);
-    const donorPool = normalizedDonors.length > 0 ? normalizedDonors : mockDonors;
-    const matches = matchDonors({ bloodGroup, location: { lat, lng } }, donorPool);
-    return res.json({ success: true, count: matches.length, source: normalizedDonors.length > 0 ? 'database' : 'mock', matches });
+    const matches = matchDonors({ bloodGroup, location: { lat, lng } }, normalizedDonors);
+    return res.json({ success: true, count: matches.length, source: 'database', matches });
   } catch (error) {
     console.error('Match GET error:', error);
     return res.status(500).json({ success: false, error: 'Failed to run matching engine' });
   }
 });
 
-router.post('/match', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+router.post('/match', authMiddleware, requireRole('patient', 'admin'), generalLimiter, async (req: Request, res: Response) => {
   if (!isPatientInput(req.body)) {
     return res.status(400).json({ success: false, error: 'Invalid payload. Expected { bloodGroup, location: { lat, lng } }' });
   }
-  const requesterRole = (req.body as any).requesterRole;
-  const requester = (req as AuthenticatedRequest).user;
-  if (requester?.role === 'donor' || requesterRole === 'donor') return res.status(403).json({ success: false, error: 'Donor accounts cannot request donor matching.' });
 
   try {
     const dbDonors = await User.find({ role: 'donor' }).lean().exec();
     const normalizedDonors = dbDonors.map(mapUserToDonorProfile).filter((d): d is DonorProfile => d !== null);
-    const donorPool = normalizedDonors.length > 0 ? normalizedDonors : mockDonors;
-    const matches = matchDonors(req.body, donorPool);
-    return res.json({ success: true, count: matches.length, source: normalizedDonors.length > 0 ? 'database' : 'mock', matches });
+    const matches = matchDonors(req.body, normalizedDonors);
+    return res.json({ success: true, count: matches.length, source: 'database', matches });
   } catch {
     return res.status(500).json({ success: false, error: 'Failed to run matching engine' });
   }
@@ -1182,12 +1208,19 @@ router.post('/patient/appointments', authMiddleware, requireRole('patient'), asy
 
 // ─── ML Prediction Proxy ──────────────────────────────────────────────────────
 router.post('/patient/predictions/model', authMiddleware, requireRole('patient'), async (req: Request, res: Response) => {
+  // Only known CBC fields with sensible values are forwarded to the AI service.
+  const parsed = PredictionInputSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return res.status(400).json({ error: `${issue?.path.join('.') || 'input'}: ${issue?.message || 'invalid value'}` });
+  }
+
   try {
     const ai = getAiServiceConfig();
     const upstream = await fetch(`${ai.baseUrl}/api/ml/predict`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': ai.apiKey },
-      body: JSON.stringify(req.body || {}),
+      body: JSON.stringify(parsed.data),
     });
     const data = await upstream.json();
     if (!upstream.ok) return res.status(upstream.status).json(data);
@@ -1215,12 +1248,14 @@ router.post('/patient/predictions/build-dataset', authMiddleware, requireRole('a
 });
 
 // ─── AI Chat Proxy (issue #18 — frontend now calls /api/ai/chat, not localhost) ─
-router.post('/ai/chat', authMiddleware, generalLimiter, async (req: Request, res: Response) => {
+router.post('/ai/chat', authMiddleware, anyRole, generalLimiter, async (req: Request, res: Response) => {
+  const parsed = ChatMessageSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'message is required' });
+  }
+  const { message } = parsed.data;
+
   try {
-    const { message } = req.body;
-    if (!message || typeof message !== 'string') {
-      return res.status(400).json({ error: 'message is required' });
-    }
     const ai = getAiServiceConfig();
     const upstream = await fetch(`${ai.baseUrl}/api/chat`, {
       method: 'POST',

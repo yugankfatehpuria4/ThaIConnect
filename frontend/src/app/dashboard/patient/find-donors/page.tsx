@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Search, MapPin, Star } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { useUserLocation } from '@/hooks/useUserLocation';
 
 const MapComponent = dynamic(() => import('@/components/MapComponent'), { ssr: false });
 
@@ -36,36 +37,17 @@ export default function FindDonorsPage() {
   const [search, setSearch] = useState('');
   const [bloodFilter, setBloodFilter] = useState('all');
   const [selectedDonor, setSelectedDonor] = useState<string | null>(null);
-  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+  const { location: userLocation, status: locationStatus, retry: retryLocation } = useUserLocation();
   const [requestLoadingId, setRequestLoadingId] = useState<string | null>(null);
   const [requestMessage, setRequestMessage] = useState<string | null>(null);
   const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
   const [profileLoading, setProfileLoading] = useState(false);
   const [activeProfile, setActiveProfile] = useState<DonorProfile | null>(null);
 
+  // Search for real donors around the patient's real location, up to 100 km.
   useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          setUserLocation(loc);
-          fetchDonors(loc.lat, loc.lng);
-        },
-        (err) => {
-          console.warn('Geolocation failed. Using placeholder location', err);
-          const loc = { lat: 28.6139, lng: 77.2090 };
-          setUserLocation(loc);
-          fetchDonors(loc.lat, loc.lng);
-        }
-      );
-    } else {
-      fetchDonors(28.6139, 77.2090);
-    }
-  }, []);
-
-  const fetchDonors = (lat: number, lng: number) => {
-    setLoading(true);
-    fetch(`/api/donors/nearby?lat=${lat}&lng=${lng}&maxDistance=10000`, {
+    if (!userLocation) return;
+    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=100000`, {
       credentials: 'include',
     })
       .then(res => res.json())
@@ -74,7 +56,10 @@ export default function FindDonorsPage() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  };
+  }, [userLocation]);
+
+  // Without a location there is nothing to search, so stop showing a spinner.
+  const searching = locationStatus === 'locating' || (locationStatus === 'ready' && loading);
 
   const filteredDonors = donors.filter(d => {
     const matchesSearch = d.name?.toLowerCase().includes(search.toLowerCase());
@@ -175,7 +160,7 @@ export default function FindDonorsPage() {
           <span className="chip chip-green"><span className="chip-dot"></span>{filteredDonors.filter(d => d.status === 'Available' || d.avail === 'Available').length} Active</span>
         </div>
         <div className="flex-1 w-full rounded-xl overflow-hidden relative border border-gray-200">
-          <MapComponent userLocation={userLocation} donors={filteredDonors} />
+          <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} />
         </div>
       </div>
 
@@ -183,7 +168,7 @@ export default function FindDonorsPage() {
       {requestMessage && (
         <div className="chip chip-green w-fit">{requestMessage}</div>
       )}
-      {loading ? (
+      {searching ? (
         <div className="card flex items-center justify-center py-12">
           <div className="w-8 h-8 border-3 border-red-glow border-t-red rounded-full animate-spin"></div>
           <span className="ml-3 text-sm text-gray-500">Loading donors...</span>
