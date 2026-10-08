@@ -15,7 +15,15 @@ import { isEmailServiceConfigured, sendEmail } from '../services/emailService';
 import { isCompatible } from '../utils/bloodCompatibility';
 import { calculateDistance } from '../utils/haversine';
 import { calculateScore } from '../services/scoring';
-import { sendSMS, sendWhatsApp } from '../services/notify';
+import { sendPhoneMessage, type PhoneMessageResult } from '../services/notify';
+import {
+  acceptConfirmedToDonor,
+  directRequestForDonor,
+  donorAcceptedToPatient,
+  requestSentToPatient,
+  sosAlertForDonor,
+  sosSentToPatient,
+} from '../services/sosMessages';
 import { sendPushToUsers } from '../services/push';
 import {
   AdminUserUpdateSchema,
@@ -247,6 +255,18 @@ function parseQueryOrBody(req: Request) {
     bloodGroup: rawBG != null ? String(rawBG).toUpperCase() : undefined,
     lat: rawLat != null ? Number(rawLat) : undefined,
     lng: rawLng != null ? Number(rawLng) : undefined,
+  };
+}
+
+// One SOS delivery-log entry for a WhatsApp/SMS attempt.
+function phoneLog(result: PhoneMessageResult, recipientUserId: unknown, event: string) {
+  return {
+    channel: result.channel,
+    recipientUserId: recipientUserId as mongoose.Types.ObjectId,
+    event,
+    status: result.status,
+    reason: result.reason,
+    createdAt: new Date(),
   };
 }
 
@@ -701,12 +721,13 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
         patientName: patient.name || 'Patient',
         requestType: 'sos',
       });
-      if (donor.phone) {
-        const msg = `🚨 URGENT: Blood needed (${alert.bloodGroup}) near you. Please respond in ThalAI Connect app.`;
-        sendSMS(donor.phone, msg);
-        sendWhatsApp(donor.phone, msg);
-      }
     });
+
+    const distanceToDonor = (donor: any): number | null => {
+      const coords = donor.location?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) return null;
+      return calculateDistance(patientLat, patientLng, coords[1], coords[0]);
+    };
 
     // Auto-escalation is handled by the persistent SOS sweeper (services/sosSweeper.ts),
     // driven by alert.escalateAt — so it survives server restarts, unlike the old
@@ -723,7 +744,8 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
     alert.deliveryLogs.push(...socketLogs);
 
     // Push reaches donors whose app is closed — the socket only reaches open ones.
-    const [emailResults, pushResults] = await Promise.all([
+    // WhatsApp/SMS goes to every matched donor, plus a confirmation to the patient.
+    const [emailResults, pushResults, donorMessages, patientMessage] = await Promise.all([
       Promise.all(
         compatibleDonors.map((donor) =>
           sendEmail({
@@ -742,7 +764,14 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
         categoryId: 'sos',
         ttlSeconds: Math.max(60, Math.round((alert.expiresAt.getTime() - Date.now()) / 1000)),
       }),
+      Promise.all(compatibleDonors.map((donor) => sendPhoneMessage(donor.phone, sosAlertForDonor(alert, distanceToDonor(donor))))),
+      sendPhoneMessage(patient.phone, sosSentToPatient(alert, compatibleDonors.length)),
     ]);
+
+    donorMessages.forEach((result, index) => {
+      alert.deliveryLogs.push(phoneLog(result, compatibleDonors[index]._id, 'sos-created'));
+    });
+    alert.deliveryLogs.push(phoneLog(patientMessage, patient._id, 'sos-sent-confirmation'));
 
     pushResults.forEach((result) => {
       alert.deliveryLogs.push({
@@ -839,12 +868,17 @@ router.post('/sos/respond', authMiddleware, requireRole('donor'), async (req: Re
       const patientEmail = typeof patientUser?.email === 'string' ? patientUser.email : '';
       const donorEmail = typeof donor.email === 'string' ? donor.email : '';
 
-      const [patientEmailResult, donorEmailResult] = await Promise.all([
+      const acceptedAt = new Date();
+      const [patientEmailResult, donorEmailResult, patientMessage, donorMessage] = await Promise.all([
         sendEmail({ to: patientEmail, subject: 'SOS Update: A donor accepted your request', text: `${donor.name} accepted your SOS for ${sos.bloodGroup} at ${sos.hospital}.`, html: `<p><strong>${escapeHtml(donor.name)}</strong> accepted your SOS for <strong>${escapeHtml(sos.bloodGroup)}</strong> at <strong>${escapeHtml(sos.hospital)}</strong>.</p>` }),
         sendEmail({ to: donorEmail, subject: 'SOS Accepted Confirmation', text: `Thank you ${donor.name}. You accepted an SOS for ${sos.bloodGroup} at ${sos.hospital}.`, html: `<p>Thank you ${escapeHtml(donor.name)}. You accepted an SOS for <strong>${escapeHtml(sos.bloodGroup)}</strong> at <strong>${escapeHtml(sos.hospital)}</strong>.</p>` }),
+        sendPhoneMessage(patientUser?.phone, donorAcceptedToPatient(sos, donor.name, acceptedAt)),
+        sendPhoneMessage(donor.phone, acceptConfirmedToDonor(sos, acceptedAt)),
       ]);
 
       sos.deliveryLogs.push(
+        phoneLog(patientMessage, patientUser?._id, 'sos-accepted'),
+        phoneLog(donorMessage, donor._id, 'sos-accepted-confirmation'),
         { channel: 'email', recipientUserId: patientUser?._id, recipientEmail: patientEmail, event: 'sos-accepted', status: patientEmailResult.ok ? 'sent' : patientEmailResult.skipped ? 'skipped' : 'failed', reason: patientEmailResult.reason, createdAt: new Date() },
         { channel: 'email', recipientUserId: donor._id, recipientEmail: donorEmail, event: 'sos-accepted-confirmation', status: donorEmailResult.ok ? 'sent' : donorEmailResult.skipped ? 'skipped' : 'failed', reason: donorEmailResult.reason, createdAt: new Date() },
       );
@@ -1062,7 +1096,7 @@ router.post('/patient/donation-request', authMiddleware, requireRole('patient'),
 
     requestAlert.deliveryLogs.push({ channel: 'socket', recipientUserId: donor._id, recipientEmail: typeof donor.email === 'string' ? donor.email : undefined, event: 'direct-request-created', status: 'sent', createdAt: new Date() });
 
-    const [donorEmailResult, [donorPushResult]] = await Promise.all([
+    const [donorEmailResult, [donorPushResult], donorMessage, patientMessage] = await Promise.all([
       sendEmail({
         to: typeof donor.email === 'string' ? donor.email : '',
         subject: `Direct Donation Request: ${requestAlert.bloodGroup} needed`,
@@ -1076,7 +1110,14 @@ router.post('/patient/donation-request', authMiddleware, requireRole('patient'),
         channelId: 'sos',
         categoryId: 'sos',
       }),
+      sendPhoneMessage(donor.phone, directRequestForDonor(requestAlert)),
+      sendPhoneMessage(patient.phone, requestSentToPatient(requestAlert, donor.name)),
     ]);
+
+    requestAlert.deliveryLogs.push(
+      phoneLog(donorMessage, donor._id, 'direct-request-created'),
+      phoneLog(patientMessage, patient._id, 'direct-request-sent-confirmation'),
+    );
 
     requestAlert.deliveryLogs.push({ channel: 'email', recipientUserId: donor._id, recipientEmail: typeof donor.email === 'string' ? donor.email : '', event: 'direct-request-created', status: donorEmailResult.ok ? 'sent' : donorEmailResult.skipped ? 'skipped' : 'failed', reason: donorEmailResult.reason, createdAt: new Date() });
     requestAlert.deliveryLogs.push({ channel: 'push', recipientUserId: donor._id, event: 'direct-request-created', status: donorPushResult.status, reason: donorPushResult.reason, createdAt: new Date() });

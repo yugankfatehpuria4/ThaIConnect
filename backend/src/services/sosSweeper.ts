@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import SOSAlert from '../models/SOSAlert';
-import { sendWhatsApp } from './notify';
+import User from '../models/User';
+import { sendPhoneMessage } from './notify';
+import { sosExpiredToPatient } from './sosMessages';
 import { logger } from '../utils/logger';
 
 // Persistent SOS auto-escalation.
@@ -39,9 +41,9 @@ export async function runSosSweep(): Promise<void> {
     try {
       const hospitalPhone = (process.env.HOSPITAL_PHONE || '').trim();
       if (hospitalPhone) {
-        await sendWhatsApp(
+        await sendPhoneMessage(
           hospitalPhone,
-          `Emergency blood (${sos.bloodGroup}) required at ${sos.hospital || 'the requested hospital'}. No donor has accepted — please escalate.`,
+          `Emergency blood (${sos.bloodGroup}) required at ${sos.hospital || 'the requested hospital'}. No donor has accepted yet — please help arrange a unit.`,
         );
       }
       // Mark escalated regardless of whether a hospital phone is configured, so
@@ -54,12 +56,34 @@ export async function runSosSweep(): Promise<void> {
     }
   }
 
-  // 2. Expire active alerts that nobody accepted before expiresAt. We mark them
-  //    'expired' (not delete) to preserve the medical/audit trail.
-  await SOSAlert.updateMany(
-    { status: 'active', expiresAt: { $lte: now } },
-    { $set: { status: 'expired' } },
-  ).exec();
+  // 2. Expire active alerts that nobody accepted before expiresAt, and tell the
+  //    patient. Each alert is claimed with one atomic update, so a patient is
+  //    messaged once even if two servers run the sweeper. Expired alerts are
+  //    kept (not deleted) as part of the medical/audit trail.
+  for (let i = 0; i < 50; i++) {
+    const expired = await SOSAlert.findOneAndUpdate(
+      { status: 'active', expiresAt: { $lte: now } },
+      { $set: { status: 'expired' } },
+      { returnDocument: 'after' },
+    ).exec();
+    if (!expired) break;
+
+    try {
+      const patient = expired.patientId ? await User.findById(expired.patientId).select('phone').exec() : null;
+      const result = await sendPhoneMessage(patient?.phone, sosExpiredToPatient(expired, Boolean(expired.escalated)));
+      expired.deliveryLogs.push({
+        channel: result.channel,
+        recipientUserId: expired.patientId || undefined,
+        event: 'sos-expired',
+        status: result.status,
+        reason: result.reason,
+        createdAt: new Date(),
+      });
+      await expired.save();
+    } catch (err) {
+      console.error(`Could not notify the patient about expired SOS ${String(expired._id)}:`, err);
+    }
+  }
 }
 
 export function startSosSweeper(intervalMs = 15000): void {

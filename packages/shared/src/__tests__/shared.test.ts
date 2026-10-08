@@ -62,3 +62,23 @@ test('api client sends the bearer token and client type, and surfaces server err
   assert.equal(seen.headers?.Authorization, 'Bearer tok');
   assert.equal(seen.headers?.['X-Client-Type'], 'mobile');
 });
+
+test('mobile numbers are stored as +91XXXXXXXXXX', async () => {
+  const { normalizePhone } = await import('../logic/phone');
+  assert.equal(normalizePhone('98765 43210'), '+919876543210');
+  assert.equal(normalizePhone('09876543210'), '+919876543210');
+  assert.equal(normalizePhone('919876543210'), '+919876543210');
+  assert.equal(normalizePhone('+91 98765-43210'), '+919876543210');
+  assert.equal(normalizePhone('+1 415 523 8886'), '+14155238886');
+  assert.equal(normalizePhone('12345'), null);
+  assert.equal(normalizePhone('5876543210'), null); // Indian mobiles start with 6-9
+  assert.equal(normalizePhone(''), null);
+});
+
+test('signup accepts a blank phone but rejects a fake one', () => {
+  const base = { name: 'Ana Sharma', email: 'a@b.co', password: 'password123', role: 'donor' as const };
+  assert.equal(RegisterSchema.safeParse({ ...base, phone: '' }).success, true);
+  const ok = RegisterSchema.safeParse({ ...base, phone: '98765 43210' });
+  assert.equal(ok.success && ok.data.phone, '+919876543210');
+  assert.equal(RegisterSchema.safeParse({ ...base, phone: '123' }).success, false);
+});

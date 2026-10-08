@@ -1,5 +1,26 @@
 import { z } from 'zod';
 import { AVAILABILITY, BLOOD_GROUPS } from '../types';
+import { normalizePhone } from '../logic/phone';
+
+// Blank form fields arrive as '' or null; treat them as "not provided".
+const blankAsMissing = (v: unknown) => (v === '' || v === null ? undefined : v);
+
+// Optional mobile number, stored as +91XXXXXXXXXX. A typed-in number must be real.
+const optionalPhone = z.preprocess(
+  blankAsMissing,
+  z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (v === undefined) return undefined;
+      const phone = normalizePhone(v);
+      if (!phone) {
+        ctx.addIssue({ code: 'custom', message: 'Enter a valid mobile number, e.g. 98765 43210' });
+        return z.NEVER;
+      }
+      return phone;
+    }),
+);
 
 // The backend validates every request with these. Apps can reuse them to show
 // form errors early, but the server check is the one that counts.
@@ -7,7 +28,7 @@ import { AVAILABILITY, BLOOD_GROUPS } from '../types';
 export const RegisterSchema = z.object({
   name: z.string().min(2).max(100),
   email: z.string().email(),
-  phone: z.string().optional(),
+  phone: optionalPhone,
   password: z.string().min(8).max(128),
   role: z.enum(['patient', 'donor']), // nobody can sign up as admin
   bloodGroup: z.enum(BLOOD_GROUPS).optional(),
@@ -54,11 +75,9 @@ export const ProfileUpdateSchema = z
   .object({
     bloodGroup: z.enum(BLOOD_GROUPS).optional(),
     avail: z.enum(AVAILABILITY).optional(),
-    phone: z.string().trim().max(20).optional(),
+    phone: optionalPhone,
   })
   .refine((v) => Object.keys(v).length > 0, 'No profile fields provided');
-
-const blankAsMissing = (v: unknown) => (v === '' || v === null ? undefined : v);
 
 export const SosCreateSchema = z.object({
   // Left out → the backend uses the patient's own blood group.
