@@ -345,7 +345,7 @@ def chat():
         response = client.chat.completions.create(
             model=chat_model,
             messages=[
-                {'role': 'system', 'content': 'You are a helpful medical and administrative assistant for ThalAI Connect, a blood donation platform for thalassemia patients. Keep answers clear, supportive, and concise. Do not provide specific medical diagnoses — always recommend consulting a doctor for medical decisions.'},
+                {'role': 'system', 'content': 'You are a helpful medical and administrative assistant for ThalAI Connect, a blood donation platform for thalassemia patients. Keep answers clear, supportive, and concise. Do not provide specific medical diagnoses — always recommend consulting a doctor for medical decisions. Format: short paragraphs or simple bullet points starting with "- ", and **bold** for key terms only. Never use tables, headings, or HTML.'},
                 {'role': 'user', 'content': user_message}
             ]
         )
