@@ -1,10 +1,43 @@
 import twilio from 'twilio';
 import { normalizePhone } from '@thalai/shared';
 
-// WhatsApp and SMS through Twilio. Twilio's free trial includes a WhatsApp
-// sandbox, which is enough for development and demos. Without credentials
-// nothing is sent; the message is printed to the log instead, and the SOS still
-// reaches people through the app and email.
+// Text messages for SOS alerts. Two free-to-run options, used in this order:
+//
+// 1. SMS through your own Android phone with the free "SMS Gateway for
+//    Android" app (sms-gate.app). Messages go out from the phone's SIM, so
+//    they cost nothing beyond the SIM's normal SMS allowance.
+// 2. WhatsApp / SMS through Twilio, if a Twilio account is configured.
+//
+// Without either, nothing is sent; the message is printed to the log, and the
+// SOS still reaches people through the app and email.
+
+// Cloud mode by default; for local mode use http://<phone-ip>:8080/message
+const gatewayUrl = (process.env.SMS_GATEWAY_URL || 'https://api.sms-gate.app/3rdparty/v1/messages').trim();
+const gatewayUser = (process.env.SMS_GATEWAY_USER || '').trim();
+const gatewayPassword = (process.env.SMS_GATEWAY_PASSWORD || '').trim();
+
+export function isSmsGatewayConfigured(): boolean {
+  return Boolean(gatewayUser && gatewayPassword);
+}
+
+async function sendViaPhoneGateway(phone: string, message: string): Promise<PhoneMessageResult> {
+  try {
+    const res = await fetch(gatewayUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Basic ${Buffer.from(`${gatewayUser}:${gatewayPassword}`).toString('base64')}`,
+      },
+      body: JSON.stringify({ textMessage: { text: message }, phoneNumbers: [phone] }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.ok) return { channel: 'sms', status: 'sent' };
+    const detail = await res.text().catch(() => '');
+    return { channel: 'sms', status: 'failed', reason: `gateway HTTP ${res.status} ${detail}`.trim().slice(0, 200) };
+  } catch (err: any) {
+    return { channel: 'sms', status: 'failed', reason: `gateway unreachable: ${err?.message || 'unknown error'}`.slice(0, 200) };
+  }
+}
 
 const sid = (process.env.TWILIO_SID || '').trim();
 const authToken = (process.env.TWILIO_AUTH || '').trim();
@@ -28,7 +61,7 @@ export type PhoneMessageResult = {
 };
 
 export function isPhoneMessagingConfigured(): boolean {
-  return client !== null;
+  return isSmsGatewayConfigured() || client !== null;
 }
 
 export async function sendWhatsApp(phone: string, message: string): Promise<PhoneMessageResult> {
@@ -59,10 +92,13 @@ export async function sendSMS(phone: string, message: string): Promise<PhoneMess
   }
 }
 
-// Tries WhatsApp first and falls back to SMS if WhatsApp fails.
+// Sends one text message to a user, using the phone gateway if it's set up,
+// otherwise Twilio WhatsApp with SMS as a fallback.
 export async function sendPhoneMessage(rawPhone: unknown, message: string): Promise<PhoneMessageResult> {
   const phone = normalizePhone(rawPhone);
-  if (!phone) return { channel: 'whatsapp', status: 'skipped', reason: 'no valid phone number' };
+  if (!phone) return { channel: 'sms', status: 'skipped', reason: 'no valid phone number' };
+
+  if (isSmsGatewayConfigured()) return sendViaPhoneGateway(phone, message);
 
   const whatsapp = await sendWhatsApp(phone, message);
   if (whatsapp.status !== 'failed' || !smsFrom) return whatsapp;

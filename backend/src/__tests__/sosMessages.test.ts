@@ -44,3 +44,40 @@ describe('sending without Twilio configured', () => {
     expect((await sendPhoneMessage('123', 'hi')).reason).toBe('no valid phone number');
   });
 });
+
+describe('sending through the Android SMS gateway', () => {
+  const realFetch = global.fetch;
+  afterEach(() => { global.fetch = realFetch; });
+
+  function loadNotifyWithGateway() {
+    let mod: typeof import('../services/notify') | undefined;
+    jest.isolateModules(() => {
+      process.env.SMS_GATEWAY_USER = 'user';
+      process.env.SMS_GATEWAY_PASSWORD = 'pass';
+      mod = require('../services/notify');
+    });
+    delete process.env.SMS_GATEWAY_USER;
+    delete process.env.SMS_GATEWAY_PASSWORD;
+    return mod!;
+  }
+
+  it('posts the text and number to the gateway with basic auth', async () => {
+    const calls: any[] = [];
+    global.fetch = jest.fn(async (url: any, init: any) => { calls.push({ url, init }); return new Response('{}', { status: 202 }); }) as any;
+    const notify = loadNotifyWithGateway();
+
+    const result = await notify.sendPhoneMessage('98765 43210', 'SOS test');
+    expect(result).toEqual({ channel: 'sms', status: 'sent' });
+    expect(calls[0].url).toBe('https://api.sms-gate.app/3rdparty/v1/messages');
+    expect(JSON.parse(calls[0].init.body)).toEqual({ textMessage: { text: 'SOS test' }, phoneNumbers: ['+919876543210'] });
+    expect(calls[0].init.headers.Authorization).toBe(`Basic ${Buffer.from('user:pass').toString('base64')}`);
+  });
+
+  it('reports a failure when the phone is offline', async () => {
+    global.fetch = jest.fn(async () => { throw new Error('connect ECONNREFUSED'); }) as any;
+    const notify = loadNotifyWithGateway();
+    const result = await notify.sendPhoneMessage('+919876543210', 'SOS test');
+    expect(result.status).toBe('failed');
+    expect(result.reason).toMatch(/gateway unreachable/);
+  });
+});
