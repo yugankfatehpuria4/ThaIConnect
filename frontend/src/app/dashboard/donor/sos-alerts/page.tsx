@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Clock, MapPin, Bell } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, MapPin, Bell, PhoneCall, MessageSquare, ShieldAlert } from 'lucide-react';
 import { useSocket } from '@/context/SocketContext';
 import { SOCKET_EVENTS } from '@thalai/shared';
 
@@ -10,13 +10,23 @@ type SOSAlert = {
   hospital?: string;
   status: 'active' | 'resolved' | 'expired';
   createdAt: string;
-  patientId?: { name?: string; bloodGroup?: string } | null;
+  patientId?: { name?: string; bloodGroup?: string; phone?: string } | null;
+  patientName?: string;
+  contactPhone?: string;
+  patientAge?: number;
+  emergencyReason?: string;
+  isGuest?: boolean;
 };
 
 type SocketSOSPayload = {
   sosId?: string;
   bloodGroup?: string;
   hospital?: string;
+  patientName?: string;
+  contactPhone?: string;
+  patientAge?: number;
+  emergencyReason?: string;
+  isGuest?: boolean;
 };
 
 function isValidMongoId(value: string): boolean {
@@ -62,6 +72,11 @@ export default function SOSAlertsPage() {
         status: 'active',
         createdAt: new Date().toISOString(),
         patientId: null,
+        patientName: data.patientName,
+        contactPhone: data.contactPhone,
+        patientAge: data.patientAge,
+        emergencyReason: data.emergencyReason,
+        isGuest: data.isGuest,
       };
       setAlerts(prev => [newAlert, ...prev]);
     };
@@ -169,22 +184,58 @@ export default function SOSAlertsPage() {
                         <AlertCircle size={22} />
                       </div>
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <span className="text-[15px] font-bold text-gray-800">
-                            {alert.patientId?.name || 'Patient in Need'}
+                            {alert.patientName || alert.patientId?.name || 'Emergency Patient'}
                           </span>
+                          {alert.patientAge && (
+                            <span className="text-xs text-gray-500 font-medium">(Age {alert.patientAge})</span>
+                          )}
                           <span className="bg-red text-white text-[11px] font-bold px-2 py-0.5 rounded-md">{alert.bloodGroup}</span>
+                          {alert.isGuest && (
+                            <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full flex items-center gap-1">
+                              <ShieldAlert size={10} /> Quick Emergency
+                            </span>
+                          )}
                           <span className="text-[11px] text-gray-400">{timeAgo(alert.createdAt)}</span>
                         </div>
-                        <div className="text-[12px] text-gray-500 flex items-center gap-3 mb-3">
-                          <span className="flex items-center gap-1"><MapPin size={12} /> {alert.hospital || 'Nearby Hospital'}</span>
-                          <span className="flex items-center gap-1"><Clock size={12} /> Urgent</span>
+
+                        {alert.emergencyReason && (
+                          <p className="text-xs text-gray-700 bg-gray-50 border border-gray-100 rounded-lg p-2 mb-2 font-medium">
+                            <strong className="text-gray-900">Emergency note:</strong> {alert.emergencyReason}
+                          </p>
+                        )}
+
+                        <div className="text-[12px] text-gray-500 flex items-center gap-3 mb-3 flex-wrap">
+                          <span className="flex items-center gap-1"><MapPin size={12} className="text-red" /> {alert.hospital || 'Nearby Hospital'}</span>
+                          <span className="flex items-center gap-1"><Clock size={12} className="text-amber-500" /> Urgent Transfusion Needed</span>
                         </div>
+
+                        {/* Direct Patient Reach-Out if Contact Phone is available */}
+                        {(alert.contactPhone || alert.patientId?.phone) && (
+                          <div className="flex items-center gap-2 mb-3">
+                            <a
+                              href={`tel:${alert.contactPhone || alert.patientId?.phone}`}
+                              className="text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5"
+                            >
+                              <PhoneCall size={12} className="text-red" /> Call Patient ({alert.contactPhone || alert.patientId?.phone})
+                            </a>
+                            <a
+                              href={`https://wa.me/${(alert.contactPhone || alert.patientId?.phone)?.replace(/\D/g, '')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1.5"
+                            >
+                              <MessageSquare size={12} /> WhatsApp
+                            </a>
+                          </div>
+                        )}
+
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleAccept(alert._id)}
                             disabled={actionLoading === alert._id}
-                            className="bg-red hover:bg-red-dark text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60"
+                            className="bg-red hover:bg-red-dark text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 shadow-xs"
                           >
                             {actionLoading === alert._id ? 'Accepting...' : '✓ Accept & Respond'}
                           </button>

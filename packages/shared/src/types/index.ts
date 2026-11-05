@@ -44,6 +44,10 @@ export interface SosAlertPayload {
   hospital?: string;
   location?: { type: 'Point'; coordinates: [number, number] };
   patientName?: string;
+  contactPhone?: string;
+  patientAge?: number;
+  emergencyReason?: string;
+  isGuest?: boolean;
   requestType: SosRequestType;
   note?: string | null;
 }
@@ -51,4 +55,6 @@ export interface SosAlertPayload {
 export interface SosAcceptedPayload {
   donorId: string;
   donorName: string;
+  donorPhone?: string;
+  hospital?: string;
 }

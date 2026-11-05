@@ -39,7 +39,9 @@ import {
   PushTokenSchema,
   RegisterSchema,
   SosCreateSchema,
+  SosPublicCreateSchema,
   TimelineEntrySchema,
+  normalizePhone,
 } from '@thalai/shared';
 
 const router = Router();
@@ -636,7 +638,187 @@ router.post('/seed', authMiddleware, requireRole('admin'), async (req: Request, 
 
 // ─── SOS Routes ───────────────────────────────────────────────────────────────
 
-// Create SOS Alert (issue #19 — rate limit now checks resolved status too)
+// Public Emergency SOS (No Login / Credentials Required)
+router.post('/sos/public', sosLimiter, async (req: Request, res: Response) => {
+  const io = (req as any).io;
+  const parsed = SosPublicCreateSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return res.status(400).json({ error: issue?.message || 'Invalid emergency SOS details' });
+  }
+
+  const {
+    patientName,
+    phone,
+    bloodGroup,
+    hospital,
+    lat,
+    lng,
+    patientAge,
+    emergencyReason,
+  } = parsed.data;
+
+  try {
+    const normalizedPhone = normalizePhone(phone);
+    if (!normalizedPhone) {
+      return res.status(400).json({ error: 'A valid mobile number is required for emergency alerts.' });
+    }
+
+    // Check for an active recent SOS on this phone number
+    const activeSos = await SOSAlert.findOne({
+      contactPhone: normalizedPhone,
+      status: { $in: ['active', 'dispatched'] },
+      createdAt: { $gte: new Date(Date.now() - 5 * 60 * 1000) },
+    }).sort({ createdAt: -1 });
+
+    if (activeSos) {
+      return res.status(400).json({
+        error: 'An active SOS has already been dispatched for this contact number. Please wait for donors or hospital contact.',
+        sosId: activeSos._id,
+      });
+    }
+
+    // Find or create emergency guest patient
+    let guestUser = await User.findOne({ phone: normalizedPhone, role: 'patient' });
+    if (!guestUser) {
+      const guestEmail = `sos_${Date.now()}_${Math.floor(Math.random() * 10000)}@emergency.thalai`;
+      guestUser = await User.create({
+        name: patientName,
+        phone: normalizedPhone,
+        email: guestEmail,
+        password: crypto.randomBytes(16).toString('hex'),
+        role: 'patient',
+        bloodGroup,
+        location: { type: 'Point', coordinates: [lng, lat] },
+      });
+    } else {
+      await User.findByIdAndUpdate(guestUser._id, {
+        name: patientName,
+        bloodGroup,
+        location: { type: 'Point', coordinates: [lng, lat] },
+      });
+    }
+
+    // Search for compatible donors within 15 km, expanding to 50 km if none
+    let donors = await User.find({
+      role: 'donor',
+      avail: 'Available',
+      location: {
+        $near: {
+          $geometry: { type: 'Point', coordinates: [lng, lat] },
+          $maxDistance: 15000,
+        },
+      },
+    }).limit(25).exec();
+
+    if (donors.length === 0) {
+      donors = await User.find({
+        role: 'donor',
+        avail: 'Available',
+        location: {
+          $near: {
+            $geometry: { type: 'Point', coordinates: [lng, lat] },
+            $maxDistance: 50000,
+          },
+        },
+      }).limit(25).exec();
+    }
+
+    const compatibleDonors = donors
+      .filter((donor) => isBloodGroup(donor.bloodGroup) && isCompatible(donor.bloodGroup, bloodGroup))
+      .slice(0, 5);
+
+    const alert = await SOSAlert.create({
+      patientId: guestUser._id,
+      bloodGroup,
+      location: { type: 'Point', coordinates: [lng, lat] },
+      hospital: hospital || 'Nearest Emergency Center',
+      patientName,
+      contactPhone: normalizedPhone,
+      patientAge,
+      emergencyReason: emergencyReason || 'Urgent Thalassemia Transfusion Requirement',
+      isGuest: true,
+      requestType: 'sos',
+      escalateAt: new Date(Date.now() + 30 * 1000),
+      deliveryLogs: [],
+    });
+
+    if (io) {
+      compatibleDonors.forEach((donor) => {
+        io.to(donor._id.toString()).emit('sos-alert', {
+          sosId: alert._id,
+          bloodGroup: alert.bloodGroup,
+          location: alert.location,
+          hospital: alert.hospital,
+          patientName,
+          contactPhone: normalizedPhone,
+          patientAge,
+          emergencyReason: alert.emergencyReason,
+          isGuest: true,
+          requestType: 'sos',
+        });
+      });
+    }
+
+    // Set emergency session token cookie so guest patient can track responses via sockets
+    const guestToken = jwt.sign(
+      { id: guestUser._id, role: 'patient', name: guestUser.name, isGuest: true },
+      resolveJwtSecret(),
+      { expiresIn: '12h' }
+    );
+    res.cookie('token', guestToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 12 * 60 * 60 * 1000,
+    });
+
+    const distanceToDonor = (donor: any): number | null => {
+      const coords = donor.location?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) return null;
+      return calculateDistance(lat, lng, coords[1], coords[0]);
+    };
+
+    const socketLogs = compatibleDonors.map((donor) => ({
+      channel: 'socket' as const,
+      recipientUserId: donor._id,
+      recipientEmail: typeof donor.email === 'string' ? donor.email : undefined,
+      event: 'sos-created',
+      status: 'sent' as const,
+      createdAt: new Date(),
+    }));
+    alert.deliveryLogs.push(...socketLogs);
+
+    void Promise.all([
+      sendPhoneMessage(normalizedPhone, sosSentToPatient(alert, compatibleDonors.length)),
+      ...compatibleDonors.map((d) =>
+        sendPhoneMessage(d.phone, sosAlertForDonor(alert, distanceToDonor(d)))
+      ),
+    ]).catch((err) => console.warn('Guest SOS notification dispatch notice:', err));
+
+    await alert.save();
+
+    return res.status(201).json({
+      success: true,
+      sosId: alert._id,
+      patientId: guestUser._id,
+      donorsNotified: compatibleDonors.length,
+      patientName,
+      contactPhone: normalizedPhone,
+      hospital: alert.hospital,
+      bloodGroup,
+      message:
+        compatibleDonors.length > 0
+          ? `${compatibleDonors.length} compatible donor(s) nearby alerted in real time.`
+          : 'Emergency SOS registered with regional blood banks and emergency centers.',
+    });
+  } catch (error) {
+    console.error('Public SOS failure:', error);
+    return res.status(500).json({ error: 'Failed to create emergency SOS. Please call local emergency services immediately.' });
+  }
+});
+
+// Create SOS Alert (for authenticated patients)
 router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (req: Request, res: Response) => {
   const patient = (req as any).user;
   const io = (req as any).io;
@@ -712,14 +894,22 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
       });
     }
 
+    const patientName = parsed.data.patientName || patient.name || 'Patient';
+    const contactPhone = parsed.data.phone || patient.phone || undefined;
+    const patientAge = parsed.data.patientAge;
+    const emergencyReason = parsed.data.emergencyReason;
+
     const alert = await SOSAlert.create({
       patientId: patient._id,
       bloodGroup: bloodNeeded,
-      // patient.location is guaranteed present here (validated above) — no fake fallback.
       location: patient.location,
       hospital: parsed.data.hospital || 'Not specified',
+      patientName,
+      contactPhone,
+      patientAge,
+      emergencyReason,
+      isGuest: false,
       requestType: 'sos',
-      // The background sweeper escalates to the hospital if still unaccepted after 30s.
       escalateAt: new Date(Date.now() + 30 * 1000),
       deliveryLogs: [],
     });
@@ -730,7 +920,11 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
         bloodGroup: alert.bloodGroup,
         location: alert.location,
         hospital: alert.hospital,
-        patientName: patient.name || 'Patient',
+        patientName,
+        contactPhone,
+        patientAge,
+        emergencyReason,
+        isGuest: false,
         requestType: 'sos',
       });
     });
@@ -870,8 +1064,19 @@ router.post('/sos/respond', authMiddleware, requireRole('donor'), async (req: Re
       await User.findByIdAndUpdate(donor._id, { avail: 'Maybe' });
 
       if (sos.patientId) {
-        io?.to(sos.patientId.toString()).emit('sos-accepted', { donorId: donor._id, donorName: donor.name });
+        io?.to(sos.patientId.toString()).emit('sos-accepted', {
+          donorId: donor._id,
+          donorName: donor.name,
+          donorPhone: donor.phone,
+          hospital: sos.hospital,
+        });
       }
+      io?.to(`sos:${sos._id.toString()}`).emit('sos-accepted', {
+        donorId: donor._id,
+        donorName: donor.name,
+        donorPhone: donor.phone,
+        hospital: sos.hospital,
+      });
 
       if (!Array.isArray(sos.deliveryLogs)) sos.deliveryLogs = [];
       sos.deliveryLogs.push({ channel: 'socket', recipientUserId: sos.patientId || undefined, event: 'sos-accepted', status: 'sent', createdAt: new Date() });
@@ -879,12 +1084,13 @@ router.post('/sos/respond', authMiddleware, requireRole('donor'), async (req: Re
       const patientUser = await User.findById(sos.patientId).exec();
       const patientEmail = typeof patientUser?.email === 'string' ? patientUser.email : '';
       const donorEmail = typeof donor.email === 'string' ? donor.email : '';
+      const targetPatientPhone = (sos as any).contactPhone || patientUser?.phone;
 
       const acceptedAt = new Date();
       const [patientEmailResult, donorEmailResult, patientMessage, donorMessage] = await Promise.all([
         sendEmail({ to: patientEmail, subject: 'SOS Update: A donor accepted your request', text: `${donor.name} accepted your SOS for ${sos.bloodGroup} at ${sos.hospital}.`, html: `<p><strong>${escapeHtml(donor.name)}</strong> accepted your SOS for <strong>${escapeHtml(sos.bloodGroup)}</strong> at <strong>${escapeHtml(sos.hospital)}</strong>.</p>` }),
         sendEmail({ to: donorEmail, subject: 'SOS Accepted Confirmation', text: `Thank you ${donor.name}. You accepted an SOS for ${sos.bloodGroup} at ${sos.hospital}.`, html: `<p>Thank you ${escapeHtml(donor.name)}. You accepted an SOS for <strong>${escapeHtml(sos.bloodGroup)}</strong> at <strong>${escapeHtml(sos.hospital)}</strong>.</p>` }),
-        sendPhoneMessage(patientUser?.phone, donorAcceptedToPatient(sos, donor.name, acceptedAt)),
+        sendPhoneMessage(targetPatientPhone, donorAcceptedToPatient(sos, donor.name, acceptedAt)),
         sendPhoneMessage(donor.phone, acceptConfirmedToDonor(sos, acceptedAt)),
       ]);
 

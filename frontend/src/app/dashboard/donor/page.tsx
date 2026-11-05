@@ -213,7 +213,10 @@ export default function DonorDashboard() {
                     <AlertIcon />
                     <div>
                       <div className="font-bold">New SOS — {String(sos.bloodGroup || 'Blood')} needed!</div>
-                      <div className="text-[10px] font-medium opacity-80">{String(sos.hospital || 'Nearby Hospital')}</div>
+                      <div className="text-[10px] font-medium opacity-80">
+                        {sos.patientName ? `${String(sos.patientName)} · ` : ''}
+                        {String(sos.hospital || 'Nearby Hospital')}
+                      </div>
                     </div>
                   </div>
                   <div className="flex gap-2">

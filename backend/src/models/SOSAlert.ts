@@ -19,6 +19,11 @@ export interface ISOSAlert extends Document {
   }[];
   acceptedDonor?: mongoose.Types.ObjectId;
   targetedDonor?: mongoose.Types.ObjectId;
+  patientName?: string;
+  contactPhone?: string;
+  patientAge?: number;
+  emergencyReason?: string;
+  isGuest?: boolean;
   requestType: 'sos' | 'direct';
   escalated?: boolean;
   escalateAt?: Date;
@@ -48,6 +53,11 @@ const sosSchema: Schema = new Schema(
       coordinates: { type: [Number], required: true }
     },
     hospital: { type: String },
+    patientName: { type: String },
+    contactPhone: { type: String },
+    patientAge: { type: Number },
+    emergencyReason: { type: String },
+    isGuest: { type: Boolean, default: false },
     status: { type: String, enum: ['active', 'resolved', 'expired', 'dispatched', 'completed', 'cancelled'], default: 'active' },
     donorsNotified: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     whatsappSent: { type: Boolean, default: false },

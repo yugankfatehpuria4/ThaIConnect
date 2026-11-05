@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import Navbar from '../components/Navbar';
 import AIAssistant from '../components/AIAssistant';
+import SOSModal from '../components/SOSModal';
 
 /* ──────────────────────────────────────────────────────────
    Animated counter hook — counts from 0 to target
@@ -77,6 +78,7 @@ function FeatureCard({ icon, title, desc, accent }: { icon: string; title: strin
    ══════════════════════════════════════════════════════════ */
 export default function Home() {
   const router = useRouter();
+  const [isSOSOpen, setIsSOSOpen] = useState(false);
   const { count: donorCount, start: startDonors } = useCounter(2800, 2000);
   const { count: livesCount, start: startLives } = useCounter(1200, 2000);
   const { count: emergencyCount, start: startEmergencies } = useCounter(150, 2000);
@@ -153,21 +155,19 @@ export default function Home() {
 
           <div className="mt-10 flex flex-col sm:flex-row items-center gap-4 justify-center">
             <button
-              onClick={() => router.push('/login')}
+              onClick={() => setIsSOSOpen(true)}
               className="group flex items-center gap-2 bg-red hover:bg-red-dark text-white font-semibold px-8 py-4 rounded-2xl shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35 transition-all active:scale-95 text-base"
             >
               <span className="text-xl group-hover:animate-bounce">🚨</span>
-              Get Started — It&apos;s Free
+              Instant Emergency SOS
             </button>
 
-
-            {/* <button
-              onClick={() => router.push('/register')}
+            <button
+              onClick={() => router.push('/login')}
               className="flex items-center gap-2 bg-white border-2 border-gray-200 hover:border-red/30 text-gray-700 font-semibold px-8 py-4 rounded-2xl shadow-sm hover:shadow-md transition-all active:scale-95 text-base"
             >
-              Find a Donor
-              <svg className="w-5 h-5 text-gray-400 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-            </button> */}
+              Sign In to Dashboard
+            </button>
           </div>
         </div>
 
@@ -304,7 +304,7 @@ export default function Home() {
               Get Started — It&apos;s Free
             </button>
             <button
-              onClick={() => router.push('/register')}
+              onClick={() => setIsSOSOpen(true)}
               className="border-2 border-white/40 text-white font-semibold px-10 py-4 rounded-2xl hover:bg-white/10 transition-all active:scale-95 text-lg"
             >
               Emergency SOS 🚨
@@ -335,8 +335,9 @@ export default function Home() {
         </div>
       </footer>
 
-      {/* AI Assistant Floating Button */}
+      {/* AI Assistant Floating Button & Emergency SOS Modal */}
       <AIAssistant />
+      <SOSModal isOpen={isSOSOpen} onCloseAction={() => setIsSOSOpen(false)} />
     </div>
   );
 }

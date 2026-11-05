@@ -117,3 +117,28 @@ test('SosCreateSchema accepts optional coordinates and hospital name', async () 
     assert.equal(res.data.lat, 28.5672);
   }
 });
+
+test('SosPublicCreateSchema validates guest emergency submissions without login credentials', async () => {
+  const { SosPublicCreateSchema } = await import('../validation');
+  const valid = SosPublicCreateSchema.safeParse({
+    patientName: 'Rahul Verma',
+    phone: '+919876543210',
+    patientAge: 24,
+    emergencyReason: 'Sudden Hb drop, needs immediate transfusion',
+    bloodGroup: 'A-',
+    hospital: 'SMS Hospital (Sawai Man Singh)',
+    lat: 26.8973,
+    lng: 75.8184,
+  });
+  assert.equal(valid.success, true);
+
+  const missingName = SosPublicCreateSchema.safeParse({
+    patientName: '',
+    phone: '+919876543210',
+    bloodGroup: 'A-',
+    hospital: 'SMS Hospital',
+    lat: 26.8973,
+    lng: 75.8184,
+  });
+  assert.equal(missingName.success, false);
+});

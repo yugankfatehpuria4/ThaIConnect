@@ -85,6 +85,28 @@ export const SosCreateSchema = z.object({
   hospital: z.preprocess(blankAsMissing, z.string().trim().max(200).optional()),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
+  patientName: z.preprocess(blankAsMissing, z.string().trim().min(2).max(100).optional()),
+  phone: optionalPhone,
+  patientAge: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : Number(v)),
+    z.number().int().min(1).max(120).optional()
+  ),
+  emergencyReason: z.preprocess(blankAsMissing, z.string().trim().max(500).optional()),
+  isGuest: z.boolean().optional(),
+});
+
+export const SosPublicCreateSchema = z.object({
+  patientName: z.string().trim().min(2, 'Patient name is required (at least 2 characters)').max(100),
+  phone: optionalPhone.refine((v) => !!v, 'A valid mobile number is required for donors and hospitals to contact you'),
+  bloodGroup: z.enum(BLOOD_GROUPS, { message: 'Blood group required' }),
+  hospital: z.string().trim().min(2, 'Hospital name or destination is required').max(200),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  patientAge: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : Number(v)),
+    z.number().int().min(1).max(120).optional()
+  ),
+  emergencyReason: z.preprocess(blankAsMissing, z.string().trim().max(500).optional()),
 });
 
 export const ChatMessageSchema = z.object({

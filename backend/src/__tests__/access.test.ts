@@ -59,7 +59,12 @@ function routeInventory() {
   return routes;
 }
 
-const PUBLIC_ROUTES = ['POST /api/auth/register', 'POST /api/auth/login', 'POST /api/auth/logout'];
+const PUBLIC_ROUTES = [
+  'POST /api/auth/register',
+  'POST /api/auth/login',
+  'POST /api/auth/logout',
+  'POST /api/sos/public',
+];
 
 // The access policy, written out in full. Changing who can call a route means
 // changing this list on purpose.

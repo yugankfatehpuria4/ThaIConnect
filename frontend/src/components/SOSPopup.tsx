@@ -9,6 +9,10 @@ import { SOCKET_EVENTS } from '@thalai/shared';
 type SOSPayload = {
   sosId: string;
   patientName?: string;
+  contactPhone?: string;
+  patientAge?: number;
+  emergencyReason?: string;
+  isGuest?: boolean;
   bloodGroup?: string;
   hospital?: string;
 };
@@ -150,15 +154,27 @@ export default function SOSPopup() {
 
             <div className="px-8 py-6 space-y-6">
               <div className="bg-white/5 rounded-2xl p-5 border border-white/10 space-y-4">
-                <div className="flex justify-between items-center pb-4 border-b border-white/10">
+                <div className="flex justify-between items-center pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2 text-white/70">
                     <UserCircle2 size={18} />
                     <span className="text-sm">Patient</span>
                   </div>
-                  <div className="font-bold text-white tracking-wide">{sosData.patientName}</div>
+                  <div className="font-bold text-white tracking-wide text-right">
+                    <div>{sosData.patientName || 'Emergency Patient'}</div>
+                    {sosData.patientAge && (
+                      <span className="text-[11px] text-white/60 font-normal">Age: {sosData.patientAge}</span>
+                    )}
+                  </div>
                 </div>
+
+                {sosData.emergencyReason && (
+                  <div className="text-left pb-3 border-b border-white/10">
+                    <span className="text-[11px] uppercase tracking-wider text-white/50 block mb-0.5">Emergency Note</span>
+                    <p className="text-xs text-amber-200/90 font-medium line-clamp-2">{sosData.emergencyReason}</p>
+                  </div>
+                )}
                 
-                <div className="flex justify-between items-center pb-4 border-b border-white/10">
+                <div className="flex justify-between items-center pb-3 border-b border-white/10">
                   <div className="flex items-center gap-2 text-white/70">
                     <span className="text-sm font-medium pl-1">Blood Group</span>
                   </div>
