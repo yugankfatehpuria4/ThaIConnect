@@ -83,10 +83,14 @@ export const SosCreateSchema = z.object({
   // Left out → the backend uses the patient's own blood group.
   bloodGroup: z.preprocess(blankAsMissing, z.enum(BLOOD_GROUPS).optional()),
   hospital: z.preprocess(blankAsMissing, z.string().trim().max(200).optional()),
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
 });
 
 export const ChatMessageSchema = z.object({
   message: z.string().trim().min(1, 'message is required').max(2000, 'Message is too long'),
+  apiKey: z.preprocess(blankAsMissing, z.string().trim().optional()),
+  model: z.preprocess(blankAsMissing, z.string().trim().optional()),
 });
 
 // Fields an admin may edit on a user. Unknown fields are dropped.

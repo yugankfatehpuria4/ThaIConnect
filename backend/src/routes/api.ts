@@ -25,6 +25,8 @@ import {
   sosSentToPatient,
 } from '../services/sosMessages';
 import { sendPushToUsers } from '../services/push';
+import { computeClinicalPrediction } from '../services/clinicalPrediction';
+import { generateClinicalAssistantReply } from '../services/clinicalChat';
 import {
   AdminUserUpdateSchema,
   AppointmentInputSchema,
@@ -655,7 +657,17 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
       return res.status(400).json({ error: 'You already have an active SOS. Wait for it to resolve before sending another.' });
     }
 
-    const patientCoords = patient.location?.coordinates;
+    let patientCoords = patient.location?.coordinates;
+    const bodyLat = typeof (parsed.data as any).lat === 'number' ? (parsed.data as any).lat : undefined;
+    const bodyLng = typeof (parsed.data as any).lng === 'number' ? (parsed.data as any).lng : undefined;
+
+    if ((!patientCoords || patientCoords.length < 2) && typeof bodyLat === 'number' && typeof bodyLng === 'number') {
+      await User.findByIdAndUpdate(patient._id, {
+        location: { type: 'Point', coordinates: [bodyLng, bodyLat] },
+      });
+      patientCoords = [bodyLng, bodyLat];
+    }
+
     if (!patientCoords || patientCoords.length < 2) {
       return res.status(400).json({ error: 'We could not detect your location. Please allow location access in your browser, reopen the dashboard, then try again.' });
     }
@@ -1247,7 +1259,7 @@ router.post('/patient/appointments', authMiddleware, requireRole('patient'), asy
   }
 });
 
-// ─── ML Prediction Proxy ──────────────────────────────────────────────────────
+// ─── ML Prediction Proxy & Clinical Prediction Engine ────────────────────────
 router.post('/patient/predictions/model', authMiddleware, requireRole('patient'), async (req: Request, res: Response) => {
   // Only known CBC fields with sensible values are forwarded to the AI service.
   const parsed = PredictionInputSchema.safeParse(req.body ?? {});
@@ -1256,18 +1268,32 @@ router.post('/patient/predictions/model', authMiddleware, requireRole('patient')
     return res.status(400).json({ error: `${issue?.path.join('.') || 'input'}: ${issue?.message || 'invalid value'}` });
   }
 
+  // 1. Attempt connection to Python ML microservice (if running)
   try {
     const ai = getAiServiceConfig();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
     const upstream = await fetch(`${ai.baseUrl}/api/ml/predict`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': ai.apiKey },
       body: JSON.stringify(parsed.data),
+      signal: controller.signal,
     });
-    const data = await upstream.json();
-    if (!upstream.ok) return res.status(upstream.status).json(data);
-    return res.json(data);
+    clearTimeout(timer);
+    if (upstream.ok) {
+      const data = await upstream.json();
+      return res.json(data);
+    }
   } catch (err) {
-    console.error('ML prediction proxy failed:', err);
+    console.warn('Python ML service unreachable, computing prediction with clinical engine:', (err as any)?.message || err);
+  }
+
+  // 2. Fallback to in-process clinical prediction engine
+  try {
+    const fallbackData = computeClinicalPrediction(parsed.data);
+    return res.json(fallbackData);
+  } catch (err) {
+    console.error('In-process prediction failed:', err);
     return res.status(500).json({ error: 'Failed to run ML prediction service' });
   }
 });
@@ -1294,21 +1320,113 @@ router.post('/ai/chat', authMiddleware, anyRole, generalLimiter, async (req: Req
   if (!parsed.success) {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'message is required' });
   }
-  const { message } = parsed.data;
+  const { message, apiKey, model } = parsed.data;
 
+  // 1. Attempt connection to Python AI service (if running)
   try {
     const ai = getAiServiceConfig();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
     const upstream = await fetch(`${ai.baseUrl}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': ai.apiKey },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, apiKey, model }),
+      signal: controller.signal,
     });
-    const data = await upstream.json();
-    return res.status(upstream.ok ? 200 : upstream.status).json(data);
+    clearTimeout(timer);
+    if (upstream.ok) {
+      const data = await upstream.json();
+      return res.json(data);
+    }
   } catch (err) {
-    console.error('AI chat proxy failed:', err);
-    return res.status(500).json({ error: 'AI service unavailable' });
+    console.warn('Python AI service unreachable, delegating to direct LLM or clinical engine:', (err as any)?.message || err);
   }
+
+  // 2. Direct LLM call (Groq / OpenAI compatible)
+  const effectiveApiKey =
+    apiKey ||
+    process.env.OPENAI_API_KEY ||
+    '';
+
+  const effectiveBaseUrl =
+    process.env.OPENAI_BASE_URL ||
+    (effectiveApiKey.startsWith('gsk_') ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1');
+
+  const effectiveModel =
+    model ||
+    (effectiveApiKey.startsWith('gsk_') ? 'openai/gpt-oss-120b' : 'gpt-4o-mini');
+
+  if (effectiveApiKey && !effectiveApiKey.startsWith('your_')) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const llmResp = await fetch(`${effectiveBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${effectiveApiKey}`,
+        },
+        body: JSON.stringify({
+          model: effectiveModel,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'You are a helpful medical and administrative assistant for ThalAI Connect, a blood donation platform for thalassemia patients. Keep answers clear, supportive, and concise. Do not provide specific medical diagnoses — always recommend consulting a doctor for medical decisions. Format: short paragraphs or simple bullet points starting with "- ", and **bold** for key terms only. Never use tables, headings, or HTML.',
+            },
+            { role: 'user', content: message },
+          ],
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
+      if (llmResp.ok) {
+        const data: any = await llmResp.json();
+        const reply = data.choices?.[0]?.message?.content;
+        if (reply) {
+          return res.json({ reply, mode: 'cloud' });
+        }
+      } else if (effectiveApiKey.startsWith('gsk_') && effectiveModel !== 'llama-3.3-70b-versatile') {
+        // Fallback model on Groq if primary model is rate-limited
+        const fbCtrl = new AbortController();
+        const fbTimer = setTimeout(() => fbCtrl.abort(), 8000);
+        const fbResp = await fetch(`${effectiveBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${effectiveApiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'You are a helpful medical assistant for ThalAI Connect for thalassemia patients. Keep answers clear, supportive, and concise with simple bullet points starting with "- ", and **bold** for key terms.',
+              },
+              { role: 'user', content: message },
+            ],
+          }),
+          signal: fbCtrl.signal,
+        });
+        clearTimeout(fbTimer);
+        if (fbResp.ok) {
+          const fbData: any = await fbResp.json();
+          const reply = fbData.choices?.[0]?.message?.content;
+          if (reply) {
+            return res.json({ reply, mode: 'cloud-fallback' });
+          }
+        }
+      }
+    } catch (llmErr) {
+      console.warn('Direct LLM call failed or timed out:', (llmErr as any)?.message || llmErr);
+    }
+  }
+
+  // 3. Clinical Assistant Engine fallback
+  const clinicalReply = generateClinicalAssistantReply(message);
+  return res.json({ reply: clinicalReply, mode: 'clinical-assistant' });
 });
 
 // ─── Admin SOS Delivery Logs ──────────────────────────────────────────────────

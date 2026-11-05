@@ -75,13 +75,15 @@ def require_api_key(f):
     return decorated
 
 
-def get_openai_client():
-    api_key = os.environ.get("OPENAI_API_KEY")
+def get_openai_client(custom_api_key=None, custom_base_url=None):
+    api_key = custom_api_key or os.environ.get("OPENAI_API_KEY")
     if not api_key or api_key.startswith('your_'):
         return None
-    base_url = os.environ.get("OPENAI_BASE_URL")
+    base_url = custom_base_url or os.environ.get("OPENAI_BASE_URL")
     if not base_url and api_key.startswith('xai-'):
         base_url = "https://api.x.ai/v1"
+    elif not base_url and api_key.startswith('gsk_'):
+        base_url = "https://api.groq.com/openai/v1"
     return OpenAI(
         api_key=api_key,
         base_url=base_url or None,
@@ -90,24 +92,57 @@ def get_openai_client():
 
 
 def build_fallback_reply(user_message: str) -> str:
-    message = user_message.lower()
+    msg = user_message.lower().strip()
 
-    if any(term in message for term in ['transfusion', 'hb', 'hemoglobin', 'haemoglobin', 'anemia', 'anaemia']):
+    # 1. Chelation Therapy & Iron Overload
+    if any(k in msg for k in ['chelat', 'iron', 'ferritin', 'deferasirox', 'exjade', 'asunra', 'desferal', 'kelfer', 'deferiprone', 'deferoxamine']):
         return (
-            "I’m here to help with transfusion planning and symptom tracking. "
-            "Please share your latest Hb, next transfusion date, and any symptoms, "
-            "and I can help summarize what to discuss with your doctor."
+            "- **Chelation Therapy Overview**: Regular transfusions result in cumulative iron accumulation. Iron chelators bind excess body iron and facilitate its elimination via urine or stool to prevent organ toxicity.\n"
+            "- **Standard Medications**: **Deferasirox (Exjade/Asunra)** is an oral agent taken once daily; **Deferiprone (Kelfer)** is taken 3 times daily; **Deferoxamine (Desferal)** is administered as a slow subcutaneous infusion.\n"
+            "- **Side Effect Monitoring**: Common mild effects include nausea, loose stools, or mild abdominal discomfort. Regular monthly monitoring of serum creatinine, liver enzymes (ALT/AST), and complete blood counts is essential.\n"
+            "- **Target Serum Ferritin**: Clinical guidelines recommend maintaining ferritin **under 1,000 ng/mL**; levels persistently exceeding 2,500 ng/mL significantly increase cardiac risk.\n"
+            "- Consult your hematologist to evaluate your quarterly ferritin trends and cardiac/liver T2* MRI."
         )
 
-    if any(term in message for term in ['donor', 'sos', 'blood']):
+    # 2. Diet & Nutrition
+    if any(k in msg for k in ['diet', 'food', 'eat', 'nutrition', 'tea', 'vitamin']):
         return (
-            "I can help you think through donor matching and emergency SOS steps. "
-            "If this is urgent, please contact your care team or local emergency services right away."
+            "- **Avoid Iron-Fortified Items**: Strictly avoid iron-enriched breakfast cereals, multivitamin supplements containing iron, and red or organ meats.\n"
+            "- **Drink Black or Green Tea with Meals**: The polyphenols and tannins in tea naturally bind dietary non-heme iron and inhibit intestinal absorption.\n"
+            "- **Caution with Vitamin C**: Vitamin C enhances iron uptake from foods. Avoid high-dose vitamin C supplements around meal times.\n"
+            "- **Bone Density & Calcium**: Thalassemia patients require adequate **calcium and Vitamin D** to maintain bone mineral density; consume dairy and calcium-fortified items away from iron-rich foods.\n"
+            "- **Folic Acid**: Daily supplementation of **1 to 5 mg folic acid** is routinely recommended to assist continuous red blood cell production."
+        )
+
+    # 3. Fatigue & Energy Management
+    if any(k in msg for k in ['fatigue', 'tired', 'weak', 'energy', 'exhaust']):
+        return (
+            "- **Check Pre-Transfusion Hemoglobin**: Fatigue is usually the hallmark sign of falling hemoglobin. Check your latest Hb to determine whether levels are nearing the 9.0–9.5 g/dL transfusion threshold.\n"
+            "- **Structured Energy Conservation**: Prioritize demanding activities for the initial two weeks post-transfusion; schedule short 20-minute rest intervals throughout the day.\n"
+            "- **Assess Endocrine Health**: Transfusion-dependent patients should regularly test thyroid (TSH/FT4) and blood glucose levels, as iron overload can affect endocrine function.\n"
+            "- **Stay Well-Hydrated**: Drink 8–10 glasses of water daily and engage in light, gentle walking between transfusion cycles."
+        )
+
+    # 4. Transfusion Schedules & Indicators
+    if any(k in msg for k in ['transfus', 'when', 'due', 'cycle', 'hb', 'hemoglobin', 'haemoglobin', 'anemia', 'anaemia']):
+        return (
+            "- **Transfusion Frequency**: Beta Thalassemia Major patients generally require blood transfusions every **2 to 4 weeks** to maintain adequate tissue oxygenation.\n"
+            "- **Optimal Target**: Guidelines recommend keeping pre-transfusion Hb **between 9.5 and 10.5 g/dL**. This suppresses abnormal bone marrow expansion and prevents chronic complications.\n"
+            "- **Leukodepleted Blood**: Ensure transfusions utilize **filtered (leukodepleted)** packed red blood cells to minimize febrile transfusion reactions and alloimmunization.\n"
+            "- Use the 'My Schedule' tab in your dashboard to view your next scheduled session."
+        )
+
+    # 5. Donor Matching & Emergency SOS
+    if any(k in msg for k in ['donor', 'sos', 'blood', 'urgent', 'match', 'emergency']):
+        return (
+            "- **Instant Emergency SOS**: Click the **Emergency SOS** button in the top navigation bar to trigger immediate alerts to all compatible donors within a 15 km radius.\n"
+            "- **Location & Hospital Hubs**: The SOS modal detects your current GPS coordinates and ranks nearby transfusion centers and hospitals with exact reach-out distance and transit estimates.\n"
+            "- **30-Second Escalation**: If an immediate donor does not respond within 30 seconds, your request is automatically escalated to broader donor registries."
         )
 
     return (
-        "I’m unable to reach the AI provider right now, but I can still help with "
-        "transfusion reminders, donor matching questions, and general ThalAI Connect guidance."
+        "- **ThalAI Care Assistant**: I am here to help you navigate thalassemia management, transfusion intervals, chelation therapies, and donor coordination.\n"
+        "- **Clinical Advice**: For acute symptoms such as severe shortness of breath, high fever with chills, or acute chest discomfort, contact your emergency room or hematology unit immediately."
     )
 
 
@@ -331,29 +366,47 @@ def chat():
     if len(user_message) > 2000:
         return jsonify({'error': 'Message is too long.'}), 400
 
-    client = get_openai_client()
+    custom_key = data.get('apiKey')
+    client = get_openai_client(custom_api_key=custom_key)
     if client is None:
         return jsonify({'reply': build_fallback_reply(user_message), 'mode': 'fallback'})
 
-    try:
-        configured_model = os.environ.get('AI_CHAT_MODEL')
-        configured_base_url = os.environ.get('OPENAI_BASE_URL', '')
-        api_key = os.environ.get('OPENAI_API_KEY', '')
-        chat_model = configured_model or (
-            'grok-3' if configured_base_url.startswith('https://api.x.ai') or api_key.startswith('xai-') else 'gpt-4o-mini'
-        )
-        response = client.chat.completions.create(
-            model=chat_model,
-            messages=[
-                {'role': 'system', 'content': 'You are a helpful medical and administrative assistant for ThalAI Connect, a blood donation platform for thalassemia patients. Keep answers clear, supportive, and concise. Do not provide specific medical diagnoses — always recommend consulting a doctor for medical decisions. Format: short paragraphs or simple bullet points starting with "- ", and **bold** for key terms only. Never use tables, headings, or HTML.'},
-                {'role': 'user', 'content': user_message}
-            ]
-        )
-        return jsonify({'reply': response.choices[0].message.content})
-    except Exception:
-        # Log the real error (was silently swallowed) but still degrade gracefully.
-        logger.exception('Chat completion failed; returning fallback reply')
-        return jsonify({'reply': build_fallback_reply(user_message), 'mode': 'fallback'})
+    configured_model = data.get('model') or os.environ.get('AI_CHAT_MODEL')
+    configured_base_url = os.environ.get('OPENAI_BASE_URL', '')
+    api_key = custom_key or os.environ.get('OPENAI_API_KEY', '')
+
+    candidate_models = []
+    if configured_model:
+        candidate_models.append(configured_model)
+    if api_key.startswith('gsk_'):
+        candidate_models.extend(['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant'])
+    elif api_key.startswith('xai-'):
+        candidate_models.extend(['grok-3', 'grok-beta'])
+    else:
+        candidate_models.extend(['gpt-4o-mini', 'gpt-3.5-turbo'])
+
+    # Deduplicate while preserving order
+    seen = set()
+    models_to_try = [m for m in candidate_models if not (m in seen or seen.add(m))]
+
+    for model in models_to_try:
+        try:
+            response = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {
+                        'role': 'system',
+                        'content': 'You are a helpful medical and administrative assistant for ThalAI Connect, a blood donation platform for thalassemia patients. Keep answers clear, supportive, and concise. Do not provide specific medical diagnoses — always recommend consulting a doctor for medical decisions. Format: short paragraphs or simple bullet points starting with "- ", and **bold** for key terms only. Never use tables, headings, or HTML.'
+                    },
+                    {'role': 'user', 'content': user_message}
+                ]
+            )
+            return jsonify({'reply': response.choices[0].message.content, 'model': model})
+        except Exception as exc:
+            logger.warning('Model %s failed: %s; trying next model if available', model, exc)
+
+    logger.warning('All candidate models failed; returning clinical fallback reply')
+    return jsonify({'reply': build_fallback_reply(user_message), 'mode': 'fallback'})
 
 
 if __name__ == '__main__':

@@ -82,3 +82,38 @@ test('signup accepts a blank phone but rejects a fake one', () => {
   assert.equal(ok.success && ok.data.phone, '+919876543210');
   assert.equal(RegisterSchema.safeParse({ ...base, phone: '123' }).success, false);
 });
+
+test('calculateDistance and getNearbyHospitals rank hospitals accurately by reach-out distance', async () => {
+  const { calculateDistance } = await import('../logic/distance');
+  const { getNearbyHospitals } = await import('../data/hospitals');
+
+  // Near AIIMS Delhi: ~28.5672, 77.2100
+  const dSelf = calculateDistance(28.5672, 77.2100, 28.5672, 77.2100);
+  assert.equal(Math.round(dSelf), 0);
+
+  // Near Safdarjung (approx 0.3-0.5 km from AIIMS)
+  const dSafdarjung = calculateDistance(28.5672, 77.2100, 28.5684, 77.2072);
+  assert.ok(dSafdarjung < 1.0);
+
+  const nearby = getNearbyHospitals(28.5672, 77.2100, 3);
+  assert.equal(nearby.length, 3);
+  assert.equal(nearby[0].id, 'aiims-delhi');
+  assert.ok(nearby[0].distanceKm <= 0.1);
+  assert.ok(nearby[1].distanceKm > 0);
+  assert.ok(nearby[1].distanceKm <= nearby[2].distanceKm);
+});
+
+test('SosCreateSchema accepts optional coordinates and hospital name', async () => {
+  const { SosCreateSchema } = await import('../validation');
+  const res = SosCreateSchema.safeParse({
+    bloodGroup: 'A+',
+    hospital: 'AIIMS New Delhi',
+    lat: 28.5672,
+    lng: 77.2100,
+  });
+  assert.equal(res.success, true);
+  if (res.success) {
+    assert.equal(res.data.hospital, 'AIIMS New Delhi');
+    assert.equal(res.data.lat, 28.5672);
+  }
+});
