@@ -1603,6 +1603,7 @@ router.post('/ai/chat', authMiddleware, anyRole, generalLimiter, async (req: Req
   // 2. Direct LLM call (Groq / OpenAI compatible)
   const effectiveApiKey =
     apiKey ||
+    process.env.GROQ_API_KEY ||
     process.env.OPENAI_API_KEY ||
     '';
 
