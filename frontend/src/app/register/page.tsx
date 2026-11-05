@@ -6,7 +6,16 @@ import { BLOOD_GROUPS, type BloodGroup } from '@thalai/shared';
 import { apiFetch } from '@/utils/api';
 
 type RegisterResponse = {
-  user: { id: string; name: string; role: string; email: string };
+  user: {
+    id: string;
+    name: string;
+    role: string;
+    email: string;
+    phone?: string;
+    bloodGroup?: string;
+    age?: number;
+  };
+  token?: string;
 };
 
 export default function RegisterPage() {
@@ -18,6 +27,7 @@ export default function RegisterPage() {
     password: '',
     role: 'patient' as 'patient' | 'donor',
     bloodGroup: '' as '' | BloodGroup,
+    age: '',
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,6 +55,7 @@ export default function RegisterPage() {
         password: formData.password,
         role: formData.role,
         bloodGroup: formData.bloodGroup,
+        ...(formData.age ? { age: parseInt(formData.age, 10) } : {}),
       };
 
       const data = await apiFetch<RegisterResponse>('/api/auth/register', {
@@ -54,6 +65,9 @@ export default function RegisterPage() {
 
       localStorage.setItem('role', data.user.role);
       localStorage.setItem('user', JSON.stringify(data.user));
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
       router.replace(`/dashboard/${data.user.role}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected registration error');
@@ -168,28 +182,48 @@ export default function RegisterPage() {
             </select>
           </div>
 
-          <div>
-            <label htmlFor="bloodGroup" className="block text-sm font-medium text-gray-700 mb-1">
-              Blood Group
-            </label>
-            <select
-              id="bloodGroup"
-              name="bloodGroup"
-              autoComplete="off"
-              required
-              value={formData.bloodGroup}
-              onChange={handleChange}
-              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors bg-white"
-            >
-              <option value="" disabled>
-                Select blood group
-              </option>
-              {BLOOD_GROUPS.map((group) => (
-                <option key={group} value={group}>
-                  {group}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="bloodGroup" className="block text-sm font-medium text-gray-700 mb-1">
+                Blood Group
+              </label>
+              <select
+                id="bloodGroup"
+                name="bloodGroup"
+                autoComplete="off"
+                required
+                value={formData.bloodGroup}
+                onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors bg-white"
+              >
+                <option value="" disabled>
+                  Select blood group
                 </option>
-              ))}
-            </select>
+                {BLOOD_GROUPS.map((group) => (
+                  <option key={group} value={group}>
+                    {group}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="age" className="block text-sm font-medium text-gray-700 mb-1">
+                Age (Years)
+              </label>
+              <input
+                type="number"
+                id="age"
+                name="age"
+                min="1"
+                max="120"
+                autoComplete="off"
+                value={formData.age}
+                onChange={handleChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors bg-white"
+                placeholder="e.g. 24"
+              />
+            </div>
           </div>
 
           <button

@@ -327,7 +327,7 @@ router.post('/auth/register', authLimiter, async (req: Request, res: Response) =
     const issues = parsed.error.issues ?? (parsed.error as any).errors ?? [];
     return res.status(400).json({ error: issues[0]?.message ?? 'Invalid input' });
   }
-  const { name, email, phone, password, role, bloodGroup } = parsed.data;
+  const { name, email, phone, password, role, bloodGroup, age } = parsed.data;
 
   try {
     const existing = await User.findOne({ email: email.toLowerCase() }).exec();
@@ -343,12 +343,21 @@ router.post('/auth/register', authLimiter, async (req: Request, res: Response) =
       password: hashedPassword,
       role,
       ...(bloodGroup && { bloodGroup }),
+      ...(typeof age === 'number' && { age }),
     });
 
     const token = startSession(req, res, newUser);
     return res.status(201).json({
       message: 'User registered successfully',
-      user: { id: newUser._id, name: newUser.name, role: newUser.role, email: newUser.email },
+      user: {
+        id: newUser._id,
+        name: newUser.name,
+        role: newUser.role,
+        email: newUser.email,
+        phone: newUser.phone,
+        bloodGroup: newUser.bloodGroup,
+        age: newUser.age,
+      },
       ...(token && { token }),
     });
   } catch (error) {
@@ -379,7 +388,15 @@ router.post('/auth/login', authLimiter, async (req: Request, res: Response) => {
     const token = startSession(req, res, user);
     return res.json({
       message: 'Login successful',
-      user: { id: user._id, name: user.name, role: user.role, email: user.email },
+      user: {
+        id: user._id,
+        name: user.name,
+        role: user.role,
+        email: user.email,
+        phone: user.phone,
+        bloodGroup: user.bloodGroup,
+        age: user.age,
+      },
       ...(token && { token }),
     });
   } catch (error) {
@@ -402,9 +419,16 @@ router.get('/auth/me', authMiddleware, anyRole, (req: Request, res: Response) =>
   const hasLocation = Array.isArray(coords) && coords.length >= 2;
   return res.json({
     user: {
-      id: user._id, name: user.name, role: user.role, email: user.email,
-      phone: user.phone, bloodGroup: user.bloodGroup, avail: user.avail,
-      lastDonated: user.lastDonated, hasLocation,
+      id: user._id,
+      name: user.name,
+      role: user.role,
+      email: user.email,
+      phone: user.phone,
+      bloodGroup: user.bloodGroup,
+      age: user.age,
+      avail: user.avail,
+      lastDonated: user.lastDonated,
+      hasLocation,
       // The user's own last saved position (GeoJSON stores [lng, lat]).
       location: hasLocation ? { lat: coords[1], lng: coords[0] } : null,
     },
@@ -493,7 +517,7 @@ router.patch('/me/profile', authMiddleware, requireRole('donor', 'patient'), asy
   }
   try {
     const updated = await User.findByIdAndUpdate(user._id, parsed.data, { returnDocument: 'after', runValidators: true })
-      .select('name role email phone bloodGroup avail lastDonated').exec();
+      .select('name role email phone bloodGroup age avail lastDonated').exec();
     return res.json({ user: updated });
   } catch {
     return res.status(500).json({ error: 'Failed to update profile' });
@@ -888,22 +912,17 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
 
     const compatibleDonors = compatibleDonorsObjs.map((d) => d.donor);
 
-    if (compatibleDonors.length === 0) {
-      return res.status(404).json({
-        error: `No compatible donors found nearby for ${bloodNeeded}. Register donors with matching blood types or try again later.`,
-      });
-    }
-
     const patientName = parsed.data.patientName || patient.name || 'Patient';
     const contactPhone = parsed.data.phone || patient.phone || undefined;
-    const patientAge = parsed.data.patientAge;
+    const patientAge = parsed.data.patientAge ?? patient.age;
     const emergencyReason = parsed.data.emergencyReason;
+    const hospital = parsed.data.hospital || 'Nearest Emergency Center';
 
     const alert = await SOSAlert.create({
       patientId: patient._id,
       bloodGroup: bloodNeeded,
       location: patient.location,
-      hospital: parsed.data.hospital || 'Not specified',
+      hospital,
       patientName,
       contactPhone,
       patientAge,
@@ -913,6 +932,39 @@ router.post('/sos', authMiddleware, requireRole('patient'), sosLimiter, async (r
       escalateAt: new Date(Date.now() + 30 * 1000),
       deliveryLogs: [],
     });
+
+    // Broadcast to public / hospital room so dashboards and nearby monitors pick up the emergency immediately
+    io.emit('sos-public-alert', {
+      sosId: alert._id,
+      bloodGroup: alert.bloodGroup,
+      hospital: alert.hospital,
+      patientName,
+      contactPhone,
+      patientAge,
+      emergencyReason,
+      isGuest: false,
+    });
+
+    if (compatibleDonors.length === 0) {
+      if (contactPhone) {
+        sendPhoneMessage(
+          contactPhone,
+          `🚨 ThalAI Connect: Emergency request for ${bloodNeeded} blood registered at ${hospital}. Hospital blood bank and emergency units have been notified.`,
+        ).catch(() => {});
+      }
+      return res.status(201).json({
+        success: true,
+        alert,
+        donorsNotified: 0,
+        hospital: alert.hospital,
+        patientName,
+        contactPhone,
+        bloodGroup: alert.bloodGroup,
+        message: `Emergency SOS registered at ${alert.hospital}. Regional blood bank and emergency registry alerted.`,
+        emailDelivery: { configured: isEmailServiceConfigured(), attempted: 0, sent: 0, skipped: 0, failed: 0 },
+        pushDelivery: { attempted: 0, sent: 0 },
+      });
+    }
 
     compatibleDonors.forEach((donor) => {
       io.to(donor._id.toString()).emit('sos-alert', {

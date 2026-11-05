@@ -19,6 +19,13 @@ export async function apiFetch<T = unknown>(
       headers.set('Content-Type', 'application/json');
     }
 
+    if (typeof window !== 'undefined' && !headers.has('Authorization')) {
+      const token = localStorage.getItem('token');
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+    }
+
     const res = await fetch(path, {
       ...init,
       headers,

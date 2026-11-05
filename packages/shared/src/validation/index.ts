@@ -32,6 +32,10 @@ export const RegisterSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   role: z.enum(['patient', 'donor']), // nobody can sign up as admin
   bloodGroup: z.enum(BLOOD_GROUPS).optional(),
+  age: z.preprocess(
+    (v) => (v === '' || v === undefined || v === null ? undefined : Number(v)),
+    z.number().int().min(1).max(120).optional(),
+  ),
 });
 export type RegisterInput = z.infer<typeof RegisterSchema>;
 
@@ -76,6 +80,11 @@ export const ProfileUpdateSchema = z
     bloodGroup: z.enum(BLOOD_GROUPS).optional(),
     avail: z.enum(AVAILABILITY).optional(),
     phone: optionalPhone,
+    name: z.string().min(2).max(100).optional(),
+    age: z.preprocess(
+      (v) => (v === '' || v === undefined || v === null ? undefined : Number(v)),
+      z.number().int().min(1).max(120).optional(),
+    ),
   })
   .refine((v) => Object.keys(v).length > 0, 'No profile fields provided');
 

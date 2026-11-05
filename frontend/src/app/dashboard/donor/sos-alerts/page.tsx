@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
-import { AlertCircle, CheckCircle2, Clock, MapPin, Bell, PhoneCall, MessageSquare, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, MapPin, Bell, PhoneCall, MessageSquare, ShieldAlert, Building2 } from 'lucide-react';
 import { useSocket } from '@/context/SocketContext';
 import { SOCKET_EVENTS } from '@thalai/shared';
 
@@ -206,6 +206,14 @@ export default function SOSAlertsPage() {
                           </p>
                         )}
 
+                        <div className="bg-blue-50 border border-blue-200/70 rounded-xl p-2.5 mb-3 text-xs text-blue-900 flex items-start gap-2">
+                          <Building2 size={14} className="text-blue-600 shrink-0 mt-0.5" />
+                          <div>
+                            <span className="font-semibold text-blue-950">Central Hospital Hub: </span>
+                            <span>{alert.hospital || 'Designated Hospital Blood Bank'}. Please report to this hospital blood bank for donation collection.</span>
+                          </div>
+                        </div>
+
                         <div className="text-[12px] text-gray-500 flex items-center gap-3 mb-3 flex-wrap">
                           <span className="flex items-center gap-1"><MapPin size={12} className="text-red" /> {alert.hospital || 'Nearby Hospital'}</span>
                           <span className="flex items-center gap-1"><Clock size={12} className="text-amber-500" /> Urgent Transfusion Needed</span>
@@ -237,7 +245,7 @@ export default function SOSAlertsPage() {
                             disabled={actionLoading === alert._id}
                             className="bg-red hover:bg-red-dark text-white px-5 py-2 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 shadow-xs"
                           >
-                            {actionLoading === alert._id ? 'Accepting...' : '✓ Accept & Respond'}
+                            {actionLoading === alert._id ? 'Accepting...' : '✓ Accept & Report to Hospital'}
                           </button>
                           <button
                             onClick={() => handleDecline(alert._id)}

@@ -5,7 +5,16 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/utils/api';
 
 type LoginResponse = {
-  user: { id: string; name: string; role: string; email: string };
+  user: {
+    id: string;
+    name: string;
+    role: string;
+    email: string;
+    phone?: string;
+    bloodGroup?: string;
+    age?: number;
+  };
+  token?: string;
 };
 
 export default function LoginPage() {
@@ -28,9 +37,12 @@ export default function LoginPage() {
         body: JSON.stringify(formData),
       });
 
-      // JWT lives only in an httpOnly cookie. Keep display info for the UI.
+      // Save session info
       localStorage.setItem('role', data.user.role);
       localStorage.setItem('user', JSON.stringify(data.user));
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
       router.replace(`/dashboard/${data.user.role}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected auth error');

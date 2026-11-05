@@ -20,6 +20,7 @@ export interface IUser extends Document {
   password?: string;
   role: 'patient' | 'donor' | 'admin';
   bloodGroup?: string;
+  age?: number;
   location?: {
     type: string;
     coordinates: number[];
@@ -64,6 +65,7 @@ const UserSchema: Schema = new Schema(
     password: { type: String },
     role: { type: String, enum: ['patient', 'donor', 'admin'], required: true },
     bloodGroup: { type: String, enum: ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'] },
+    age: { type: Number, min: 1, max: 120 },
     // No default coordinates: a user without a real location must NOT be placed
     // at a fake point (previously central Delhi), which would wrongly match them
     // in $near SOS queries. Location is set only when the user actually provides it.

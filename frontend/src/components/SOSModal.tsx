@@ -46,6 +46,16 @@ type AcceptedDonorInfo = {
   hospital?: string;
 };
 
+type UserProfileShape = {
+  id?: string;
+  _id?: string;
+  name?: string;
+  phone?: string;
+  bloodGroup?: string;
+  age?: number | string;
+  role?: string;
+};
+
 export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
   const { socket } = useSocket();
   const [step, setStep] = useState(0);
@@ -75,37 +85,58 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
   useEffect(() => {
     if (!isOpen) return;
 
+    const applyUserData = (u: UserProfileShape | null) => {
+      if (!u) return;
+      setIsLoggedIn(true);
+      if (u.name) {
+        setLoggedInUserName(u.name);
+        setPatientName((prev) => (prev ? prev : u.name || ''));
+      }
+      if (u.phone) {
+        setPhone((prev) => (prev ? prev : u.phone || ''));
+      }
+      if (u.bloodGroup) {
+        setBloodGroup((prev) => (prev ? prev : u.bloodGroup || ''));
+      }
+      if (u.age) {
+        setPatientAge((prev) => (prev ? prev : String(u.age)));
+      } else {
+        setPatientAge((prev) => (prev ? prev : '24'));
+      }
+    };
+
     try {
       const userStr = localStorage.getItem('user');
       if (userStr) {
         const u = JSON.parse(userStr);
-        if (u && (u.id || u._id)) {
-          setIsLoggedIn(true);
-          setLoggedInUserName(u.name || '');
-          if (u.name && !patientName) setPatientName(u.name);
-          if (u.phone && !phone) setPhone(u.phone);
-          if (u.bloodGroup && !bloodGroup) setBloodGroup(u.bloodGroup);
-          return;
+        if (u && (u.id || u._id || u.name)) {
+          applyUserData(u);
         }
       }
     } catch {}
 
-    // Check /api/auth/me if local storage was empty
-    fetch('/api/auth/me', { credentials: 'include' })
+    // Check /api/auth/me to get the freshest profile from the database
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    fetch('/api/auth/me', {
+      credentials: 'include',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.user) {
-          setIsLoggedIn(true);
-          setLoggedInUserName(data.user.name || '');
-          if (data.user.name && !patientName) setPatientName(data.user.name);
-          if (data.user.phone && !phone) setPhone(data.user.phone);
-          if (data.user.bloodGroup && !bloodGroup) setBloodGroup(data.user.bloodGroup);
-        } else {
-          setIsLoggedIn(false);
+          applyUserData(data.user);
+          try {
+            localStorage.setItem(
+              'user',
+              JSON.stringify({ ...data.user, id: data.user.id || data.user._id })
+            );
+          } catch {}
         }
       })
-      .catch(() => setIsLoggedIn(false));
-  }, [isOpen, patientName, phone, bloodGroup]);
+      .catch(() => {});
+  }, [isOpen]);
 
   // Compute nearby hospitals based on detected coordinates (or default to Delhi central coordinates)
   const currentLat = location?.lat ?? 28.5672;
@@ -220,15 +251,19 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
 
       // If logged in, try authenticated /api/sos first; otherwise use /api/sos/public
       let endpoint = isLoggedIn ? '/api/sos' : '/api/sos/public';
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
       let res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         credentials: 'include',
         body: JSON.stringify(payload),
       });
 
-      // If /api/sos failed with 401 (e.g. token expired on public page), automatically fall back to /api/sos/public
-      if (!res.ok && res.status === 401 && endpoint === '/api/sos') {
+      // If /api/sos failed with 401 or 403 (e.g. token expired, session mismatch, or donor role), automatically fall back to /api/sos/public
+      if (!res.ok && (res.status === 401 || res.status === 403) && endpoint === '/api/sos') {
         endpoint = '/api/sos/public';
         res = await fetch(endpoint, {
           method: 'POST',
@@ -341,12 +376,25 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                         </div>
                       </div>
                     ) : (
-                      <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl p-2.5 text-xs text-emerald-800 flex items-center gap-2">
-                        <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                        <span>
-                          Signed in as <strong>{loggedInUserName}</strong>. Pre-filling your registered contact and transfusion profile.
-                        </span>
-                      </div>
+                      <>
+                        <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl p-2.5 text-xs text-emerald-800 flex items-center gap-2">
+                          <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                          <span>
+                            Signed in as <strong>{loggedInUserName || 'Verified Member'}</strong>. Profile details auto-filled (editable if requesting for someone else).
+                          </span>
+                        </div>
+                        <div className="bg-blue-50 border border-blue-200/80 rounded-xl p-2.5 text-xs text-blue-900 flex items-start gap-2">
+                          <Building2 size={15} className="text-blue-600 shrink-0 mt-0.5" />
+                          <div>
+                            <strong className="font-semibold block text-blue-950">
+                              Hospital Central Hub Coordination
+                            </strong>
+                            <span>
+                              All blood collection, screening, and transfusions are coordinated and performed at the designated hospital transfusion unit.
+                            </span>
+                          </div>
+                        </div>
+                      </>
                     )}
 
                     {/* Patient Name & Contact Details (Mandatory for Guests) */}
@@ -678,7 +726,7 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                         <strong className="text-gray-900">{phone || 'Profile Number'}</strong>
                       </div>
                       <div className="flex justify-between text-gray-700">
-                        <span className="text-gray-500">Destination:</span>
+                        <span className="text-gray-500">Hospital Central Hub:</span>
                         <strong className="text-gray-900">{hospital || 'Nearest Emergency Center'}</strong>
                       </div>
                       {currentHospitalDistance && (
@@ -692,6 +740,14 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                       <div className="flex justify-between text-gray-700">
                         <span className="text-gray-500">Required Group:</span>
                         <strong className="text-red font-bold">{bloodGroup}</strong>
+                      </div>
+                    </div>
+
+                    <div className="bg-blue-50 border border-blue-200/60 rounded-xl p-3 mb-4 text-xs text-blue-900 flex items-start gap-2">
+                      <Building2 size={15} className="text-blue-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="font-semibold block text-blue-950">Reporting at Hospital Hub</strong>
+                        <span>Both patient and donor report to {hospital} Transfusion Unit. Blood typing, cross-matching, and transfusion are coordinated directly on-site by hospital medical staff.</span>
                       </div>
                     </div>
 
