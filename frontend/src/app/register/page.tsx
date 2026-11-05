@@ -2,6 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { BLOOD_GROUPS, type BloodGroup } from '@thalai/shared';
+import { apiFetch } from '@/utils/api';
+
+type RegisterResponse = {
+  user: { id: string; name: string; role: string; email: string };
+};
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -11,6 +17,7 @@ export default function RegisterPage() {
     phone: '',
     password: '',
     role: 'patient' as 'patient' | 'donor',
+    bloodGroup: '' as '' | BloodGroup,
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -18,27 +25,35 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+    if (!formData.bloodGroup) {
+      setError('Please select your blood group.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/register', {
+      const payload = {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        password: formData.password,
+        role: formData.role,
+        bloodGroup: formData.bloodGroup,
+      };
+
+      const data = await apiFetch<RegisterResponse>('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // receive the httpOnly session cookie
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Registration failed');
-      }
-
-      const data = await res.json();
-      // JWT is set as an httpOnly cookie by the server; keep only display info.
       localStorage.setItem('role', data.user.role);
       localStorage.setItem('user', JSON.stringify(data.user));
-
-      // Navigate to the user's new dashboard
       router.replace(`/dashboard/${data.user.role}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected registration error');
@@ -48,7 +63,7 @@ export default function RegisterPage() {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       [e.target.name]: e.target.value,
     }));
@@ -62,7 +77,7 @@ export default function RegisterPage() {
           <p className="text-gray-600">Join ThalAI Connect to get started</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5" autoComplete="on">
           <div>
             <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
               Full Name
@@ -71,7 +86,9 @@ export default function RegisterPage() {
               type="text"
               id="name"
               name="name"
+              autoComplete="name"
               required
+              minLength={2}
               value={formData.name}
               onChange={handleChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors"
@@ -87,6 +104,8 @@ export default function RegisterPage() {
               type="email"
               id="email"
               name="email"
+              autoComplete="email"
+              inputMode="email"
               required
               value={formData.email}
               onChange={handleChange}
@@ -103,12 +122,15 @@ export default function RegisterPage() {
               type="tel"
               id="phone"
               name="phone"
+              autoComplete="tel"
+              inputMode="tel"
               required
               value={formData.phone}
               onChange={handleChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors"
-              placeholder="+1234567890"
+              placeholder="98765 43210"
             />
+            <p className="mt-1 text-xs text-gray-500">Indian mobile preferred (10 digits). Example: 9876543210</p>
           </div>
 
           <div>
@@ -119,12 +141,13 @@ export default function RegisterPage() {
               type="password"
               id="password"
               name="password"
+              autoComplete="new-password"
               required
-              minLength={6}
+              minLength={8}
               value={formData.password}
               onChange={handleChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors"
-              placeholder="Create a password"
+              placeholder="At least 8 characters"
             />
           </div>
 
@@ -135,6 +158,7 @@ export default function RegisterPage() {
             <select
               id="role"
               name="role"
+              autoComplete="off"
               value={formData.role}
               onChange={handleChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors bg-white"
@@ -144,9 +168,33 @@ export default function RegisterPage() {
             </select>
           </div>
 
+          <div>
+            <label htmlFor="bloodGroup" className="block text-sm font-medium text-gray-700 mb-1">
+              Blood Group
+            </label>
+            <select
+              id="bloodGroup"
+              name="bloodGroup"
+              autoComplete="off"
+              required
+              value={formData.bloodGroup}
+              onChange={handleChange}
+              className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors bg-white"
+            >
+              <option value="" disabled>
+                Select blood group
+              </option>
+              {BLOOD_GROUPS.map((group) => (
+                <option key={group} value={group}>
+                  {group}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <button
             type="submit"
-            className="w-full bg-red hover:bg-red-dark text-white font-semibold py-3 px-4 rounded-xl transition-colors shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35 mt-6"
+            className="w-full bg-red hover:bg-red-dark text-white font-semibold py-3 px-4 rounded-xl transition-colors shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35 mt-6 disabled:opacity-60"
             disabled={loading}
           >
             {loading ? 'Creating Account...' : 'Sign Up'}
@@ -159,6 +207,7 @@ export default function RegisterPage() {
           <p className="text-sm text-gray-600">
             Already have an account?{' '}
             <button
+              type="button"
               onClick={() => router.push('/login')}
               className="text-red hover:text-red-dark font-medium"
             >

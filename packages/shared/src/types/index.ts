@@ -15,13 +15,15 @@ export function isRole(value: unknown): value is Role {
 export const AVAILABILITY = ['Available', 'Maybe', 'Offline'] as const;
 export type Availability = (typeof AVAILABILITY)[number];
 
-export type SosStatus = 'active' | 'resolved' | 'expired' | 'dispatched';
+export type SosStatus = 'active' | 'resolved' | 'expired' | 'dispatched' | 'completed' | 'cancelled';
 export type SosRequestType = 'sos' | 'direct';
 
 // Event names the backend emits over Socket.IO.
 export const SOCKET_EVENTS = {
   SOS_ALERT: 'sos-alert', // to a donor: new SOS or direct request
   SOS_ACCEPTED: 'sos-accepted', // to the patient: a donor accepted
+  SOS_STATUS: 'sos-status', // to everyone on an SOS: it was completed or cancelled
+  DONOR_LOCATION: 'donor-location', // to the patient: where the accepted donor is now
 } as const;
 
 export interface SessionUser {

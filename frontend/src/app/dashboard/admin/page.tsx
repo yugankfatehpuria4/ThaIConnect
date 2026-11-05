@@ -20,10 +20,7 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState<AdminStats | null>(null);
 
   const fetchUsers = useCallback(() => {
-    const token = localStorage.getItem('token') || '';
-    fetch('/api/users', {
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
+    fetch('/api/users', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setDbUsers(data);
@@ -32,11 +29,7 @@ export default function AdminDashboard() {
   }, []);
 
   useEffect(() => {
-    const token = localStorage.getItem('token') || '';
-
-    fetch('/api/admin/stats', {
-      headers: { 'Authorization': `Bearer ${token}` },
-    })
+    fetch('/api/admin/stats', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         if (data && typeof data.totalUsers === 'number') setStats(data);
@@ -47,14 +40,11 @@ export default function AdminDashboard() {
   }, [fetchUsers]);
 
   const handleVerify = async (id: string) => {
-    const token = localStorage.getItem('token') || '';
     try {
       const res = await fetch(`/api/users/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ avail: 'Available' }),
       });
       if (res.ok) fetchUsers();
@@ -64,11 +54,10 @@ export default function AdminDashboard() {
   };
 
   const handleReject = async (id: string) => {
-    const token = localStorage.getItem('token') || '';
     try {
       const res = await fetch(`/api/users/${id}`, {
         method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` },
+        credentials: 'include',
       });
       if (res.ok) {
         setDbUsers(prev => prev.filter(u => String(u._id) !== id));
@@ -81,14 +70,11 @@ export default function AdminDashboard() {
   const regenerate = async () => {
     setAiLoading(true);
     setAiPost(null);
-    const token = localStorage.getItem('token') || '';
     try {
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           message: `Generate a short blood donation awareness post for ${platform}`,
         }),

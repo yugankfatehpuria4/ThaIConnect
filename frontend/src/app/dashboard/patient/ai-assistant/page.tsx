@@ -56,13 +56,10 @@ export default function AIAssistantPage() {
     setTyping(true);
 
     try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ message: text }),
       });
       const data = await res.json();

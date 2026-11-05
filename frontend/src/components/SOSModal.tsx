@@ -116,6 +116,9 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                     </select>
                     <input
                       type="text"
+                      id="hospital-name"
+                      name="hospital-name"
+                      autoComplete="off"
                       value={hospital}
                       onChange={e => setHospital(e.target.value)}
                       placeholder="Hospital name (e.g. AIIMS Delhi)"

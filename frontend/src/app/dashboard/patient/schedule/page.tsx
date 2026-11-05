@@ -37,7 +37,7 @@ export default function SchedulePage() {
   const fetchAppointments = () => {
     setLoading(true);
     fetch('/api/patient/appointments', {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
+      credentials: 'include',
     })
       .then((res) => res.json())
       .then((data) => {
@@ -67,10 +67,8 @@ export default function SchedulePage() {
     try {
       const res = await fetch('/api/patient/appointments', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(form),
       });
       if (!res.ok) {
@@ -228,6 +226,7 @@ export default function SchedulePage() {
                   value={form.hospital}
                   onChange={(e) => setForm(prev => ({ ...prev, hospital: e.target.value }))}
                   placeholder="e.g. AIIMS Delhi"
+                  autoComplete="off"
                   className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red"
                 />
               </div>
@@ -237,6 +236,7 @@ export default function SchedulePage() {
                   value={form.doctor}
                   onChange={(e) => setForm(prev => ({ ...prev, doctor: e.target.value }))}
                   placeholder="e.g. Dr. Sharma"
+                  autoComplete="off"
                   className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-red"
                 />
               </div>

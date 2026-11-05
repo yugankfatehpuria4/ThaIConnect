@@ -2,6 +2,11 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiFetch } from '@/utils/api';
+
+type LoginResponse = {
+  user: { id: string; name: string; role: string; email: string };
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,26 +23,15 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const loginRes = await fetch('/api/auth/login', {
+      const data = await apiFetch<LoginResponse>('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include', // receive the httpOnly session cookie
         body: JSON.stringify(formData),
       });
 
-      if (loginRes.ok) {
-        const data = await loginRes.json();
-        // The JWT now lives only in an httpOnly cookie the browser can't read.
-        // We keep just non-sensitive display info for the UI; the server is the
-        // sole authority on authorization.
-        localStorage.setItem('role', data.user.role);
-        localStorage.setItem('user', JSON.stringify(data.user));
-        router.replace(`/dashboard/${data.user.role}`);
-        return;
-      }
-
-      const loginData = await loginRes.json().catch(() => ({}));
-      throw new Error(loginData.error || 'Invalid credentials');
+      // JWT lives only in an httpOnly cookie. Keep display info for the UI.
+      localStorage.setItem('role', data.user.role);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      router.replace(`/dashboard/${data.user.role}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unexpected auth error');
     } finally {
@@ -46,7 +40,7 @@ export default function LoginPage() {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       [e.target.name]: e.target.value,
     }));
@@ -60,7 +54,7 @@ export default function LoginPage() {
           <p className="text-gray-600">Sign in to your ThalAI Connect account</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6" autoComplete="on">
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-2">
               Email Address
@@ -69,6 +63,8 @@ export default function LoginPage() {
               type="email"
               id="email"
               name="email"
+              autoComplete="email"
+              inputMode="email"
               required
               value={formData.email}
               onChange={handleChange}
@@ -85,7 +81,9 @@ export default function LoginPage() {
               type="password"
               id="password"
               name="password"
+              autoComplete="current-password"
               required
+              minLength={8}
               value={formData.password}
               onChange={handleChange}
               className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-red focus:border-red transition-colors"
@@ -95,7 +93,7 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="w-full bg-red hover:bg-red-dark text-white font-semibold py-3 px-4 rounded-xl transition-colors shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35"
+            className="w-full bg-red hover:bg-red-dark text-white font-semibold py-3 px-4 rounded-xl transition-colors shadow-lg shadow-red/25 hover:shadow-xl hover:shadow-red/35 disabled:opacity-60"
             disabled={loading}
           >
             {loading ? 'Authenticating...' : 'Sign In'}
@@ -108,6 +106,7 @@ export default function LoginPage() {
           <p className="text-sm text-gray-600">
             Don&apos;t have an account?{' '}
             <button
+              type="button"
               onClick={() => router.push('/register')}
               className="text-red hover:text-red-dark font-medium"
             >

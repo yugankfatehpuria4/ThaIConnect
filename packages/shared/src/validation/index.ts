@@ -29,7 +29,7 @@ export const RegisterSchema = z.object({
   name: z.string().min(2).max(100),
   email: z.string().email(),
   phone: optionalPhone,
-  password: z.string().min(8).max(128),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   role: z.enum(['patient', 'donor']), // nobody can sign up as admin
   bloodGroup: z.enum(BLOOD_GROUPS).optional(),
 });
@@ -138,4 +138,11 @@ export const PredictionInputSchema = z.object({
   pct: optionalNumber(0, 10),
   tlc: optionalNumber(0, 500),
   avg_cycle_days: optionalNumber(1, 365),
+});
+
+// A position update from the donor travelling to the hospital.
+export const DonorLocationSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  accuracy: z.coerce.number().min(0).max(100000).optional(),
 });

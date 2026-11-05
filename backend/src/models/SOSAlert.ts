@@ -8,7 +8,7 @@ export interface ISOSAlert extends Document {
     coordinates: number[];
   };
   hospital?: string;
-  status: 'active' | 'resolved' | 'expired' | 'dispatched';
+  status: 'active' | 'resolved' | 'expired' | 'dispatched' | 'completed' | 'cancelled';
   donorsNotified?: mongoose.Types.ObjectId[];
   whatsappSent?: boolean;
   hospitalNotified?: boolean;
@@ -32,6 +32,9 @@ export interface ISOSAlert extends Document {
     createdAt: Date;
   }[];
   expiresAt: Date;
+  donorLocation?: { lat: number; lng: number; accuracy?: number; updatedAt: Date };
+  completedAt?: Date;
+  cancelledAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,7 +48,7 @@ const sosSchema: Schema = new Schema(
       coordinates: { type: [Number], required: true }
     },
     hospital: { type: String },
-    status: { type: String, enum: ['active', 'resolved', 'expired', 'dispatched'], default: 'active' },
+    status: { type: String, enum: ['active', 'resolved', 'expired', 'dispatched', 'completed', 'cancelled'], default: 'active' },
     donorsNotified: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     whatsappSent: { type: Boolean, default: false },
     hospitalNotified: { type: Boolean, default: false },
@@ -74,7 +77,18 @@ const sosSchema: Schema = new Schema(
         createdAt: { type: Date, default: Date.now },
       }
     ],
-    expiresAt: { type: Date, default: () => new Date(Date.now() + 10 * 60 * 1000) } // 10 minutes
+    // The accepted donor's latest position while they travel to the hospital.
+    // Only the patient who raised the SOS can see it, and it is cleared when the
+    // SOS ends.
+    donorLocation: {
+      lat: { type: Number },
+      lng: { type: Number },
+      accuracy: { type: Number },
+      updatedAt: { type: Date },
+    },
+    completedAt: { type: Date },
+    cancelledAt: { type: Date },
+    expiresAt: { type: Date, default: () => new Date(Date.now() + 10 * 60 * 1000) }, // 10 minutes
   },
   { timestamps: true }
 );

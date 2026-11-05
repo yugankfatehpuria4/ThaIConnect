@@ -124,9 +124,8 @@ export default function Sidebar({ role, mobileOpen = false, onCloseAction }: Sid
     }
 
     const fetchNearbyDonorCount = (lat: number, lng: number) => {
-      const token = localStorage.getItem('token') || '';
       fetch(`/api/donors/nearby?lat=${lat}&lng=${lng}&maxDistance=10000`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       })
         .then((response) => response.json())
         .then((data) => {

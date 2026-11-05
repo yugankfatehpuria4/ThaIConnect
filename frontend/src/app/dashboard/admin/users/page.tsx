@@ -52,10 +52,9 @@ export default function AdminUsersPage() {
 
   const handleDelete = async (id: string) => {
     try {
-      const token = localStorage.getItem('token') || '';
       const res = await fetch(`/api/users/${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
       });
       if (!res.ok) {
         throw new Error('Delete failed');
@@ -69,13 +68,10 @@ export default function AdminUsersPage() {
 
   const handleUpdateRole = async (id: string, newRole: string) => {
     try {
-      const token = localStorage.getItem('token') || '';
       const res = await fetch(`/api/users/${id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ role: newRole }),
       });
       if (res.ok) {

@@ -16,14 +16,11 @@ export default function AIAssistant() {
     setLoading(true);
 
     try {
-      // Issue #18 fixed: call via backend proxy (/api/ai/chat) not localhost:5001 directly
-      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : '';
+      // Auth via httpOnly cookie through the Next.js /api proxy.
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ message: userMsg }),
       });
       const data = await res.json();

@@ -3,7 +3,7 @@ import path from 'path';
 
 // Tells the "Download app" button which app files are in public/downloads,
 // so it never has to request a missing file.
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-static';
 
 const FILES = {
   mac: 'ThalAIConnect-mac.zip',

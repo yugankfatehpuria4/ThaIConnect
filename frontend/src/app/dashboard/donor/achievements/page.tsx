@@ -61,16 +61,15 @@ export default function AchievementsPage() {
       }
     } catch {}
 
-    const token = localStorage.getItem('token') || '';
-    const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+    const opts: RequestInit = { credentials: 'include' };
 
     const fetchData = async () => {
       try {
         const [dashboardRes, achievementsRes, leaderboardRes, historyRes] = await Promise.all([
-          fetch('/api/donor/dashboard', { headers }),
-          fetch('/api/donor/achievements', { headers }),
-          fetch('/api/donor/leaderboard'),
-          fetch('/api/donor/history', { headers }),
+          fetch('/api/donor/dashboard', opts),
+          fetch('/api/donor/achievements', opts),
+          fetch('/api/donor/leaderboard', opts),
+          fetch('/api/donor/history', opts),
         ]);
 
         if (!dashboardRes.ok || !achievementsRes.ok) {

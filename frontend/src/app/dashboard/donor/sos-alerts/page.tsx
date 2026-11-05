@@ -40,8 +40,7 @@ export default function SOSAlertsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   useEffect(() => {
-    const headers: HeadersInit = { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` };
-    fetch('/api/donor/sos-alerts', { headers })
+    fetch('/api/donor/sos-alerts', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setAlerts(data);
@@ -80,7 +79,8 @@ export default function SOSAlertsPage() {
     try {
       const res = await fetch('/api/sos/respond', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ sosId: id, response: 'accepted' }),
       });
       if (res.ok) {
@@ -104,7 +104,8 @@ export default function SOSAlertsPage() {
     try {
       const res = await fetch('/api/sos/respond', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ sosId: id, response: 'rejected' }),
       });
       if (!res.ok) {

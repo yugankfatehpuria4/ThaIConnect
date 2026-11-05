@@ -37,14 +37,14 @@ export default function DonorDashboard() {
   }, [socket]);
 
   useEffect(() => {
-    const fetchHeaders = { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` };
+    const opts: RequestInit = { credentials: 'include' };
 
-    fetch('/api/donor/dashboard', { headers: fetchHeaders })
+    fetch('/api/donor/dashboard', opts)
       .then(res => res.json())
       .then(data => { if (data && !data.error) setDashboard(data); })
       .catch(console.error);
 
-    fetch('/api/donor/history', { headers: fetchHeaders })
+    fetch('/api/donor/history', opts)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setHistory(data as DonationRecord[]);
@@ -52,14 +52,14 @@ export default function DonorDashboard() {
       .catch(console.error);
 
     // Open emergencies this donor can still answer.
-    fetch('/api/donor/sos-alerts', { headers: fetchHeaders })
+    fetch('/api/donor/sos-alerts', opts)
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setSosList(data);
       })
       .catch(console.error);
 
-    fetch('/api/donor/achievements', { headers: fetchHeaders })
+    fetch('/api/donor/achievements', opts)
       .then(res => res.json())
       .then(data => { if (data && data.badges) setAchievements(data); })
       .catch(console.error);
@@ -92,7 +92,7 @@ export default function DonorDashboard() {
   const exportHistory = async (type: 'pdf' | 'csv') => {
     try {
       const res = await fetch(`/api/donor/export-${type}`, {
-        headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` }
+        credentials: 'include',
       });
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);

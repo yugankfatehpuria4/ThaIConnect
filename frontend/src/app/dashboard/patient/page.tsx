@@ -69,9 +69,7 @@ export default function PatientDashboard() {
   // const [sosAccepts, setSosAccepts] = useState<SosAcceptedPayload[]>([]);
 
   function fetchTimeline() {
-    fetch('/api/patient/timeline', {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
-    })
+    fetch('/api/patient/timeline', { credentials: 'include' })
       .then(res => res.json())
       .then(data => setTimeline(data))
       .catch(console.error);
@@ -171,11 +169,9 @@ export default function PatientDashboard() {
   const addTransfusion = () => {
     fetch('/api/patient/timeline', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
-      },
-      body: JSON.stringify({ hb: 11.0, units: 1, hospital: 'Local Clinic' })
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ hb: 11.0, units: 1, hospital: 'Local Clinic' }),
     })
       .then(res => res.json())
       .then(() => fetchTimeline())
@@ -189,13 +185,10 @@ export default function PatientDashboard() {
     setChatInput('');
     setChatTyping(true);
     try {
-      const token = localStorage.getItem('token');
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ message }),
       });
       if (!res.ok) throw new Error('AI service error');

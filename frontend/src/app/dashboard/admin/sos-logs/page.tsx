@@ -28,7 +28,7 @@ export default function AdminSOSLogsPage() {
   const fetchLogs = () => {
     setLoading(true);
     fetch('/api/admin/sos-delivery-logs', {
-      headers: { 'Authorization': `Bearer ${localStorage.getItem('token') || ''}` },
+      credentials: 'include',
     })
       .then((res) => res.json())
       .then((data) => {
