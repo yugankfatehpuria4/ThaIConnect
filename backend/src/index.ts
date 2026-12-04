@@ -7,7 +7,8 @@ import mongoose from 'mongoose';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import morgan from 'morgan';
-import apiRoutes, { verifySocketTicket } from './routes/api';
+import apiRoutes from './routes/api';
+import { verifySocketTicket } from './middleware/auth';
 import donorStatsRoutes from './routes/donorStats';
 import { startSosSweeper, stopSosSweeper } from './services/sosSweeper';
 import { logger } from './utils/logger';
@@ -48,7 +49,8 @@ function validateEnv() {
 validateEnv();
 
 // ─── CORS origins ─────────────────────────────────────────────────────────────
-const defaultOrigins = ['http://localhost:3000', 'http://localhost:3010'];
+// Development only: the web app (3000/3010) and the Expo app opened in a browser (8081).
+const defaultOrigins = ['http://localhost:3000', 'http://localhost:3010', 'http://localhost:8081'];
 const configuredOrigins = (process.env.FRONTEND_ORIGIN || '')
   .split(',').map((o) => o.trim()).filter(Boolean);
 if (isProduction && configuredOrigins.length === 0) {
@@ -94,7 +96,7 @@ app.use(cors({
 }));
 
 // ─── Attach socket.io to every request ───────────────────────────────────────
-app.use((req, res, next) => { (req as any).io = io; next(); });
+app.use((req, res, next) => { req.io = io; next(); });
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 
@@ -115,6 +117,12 @@ app.get('/', (_req, res) => {
 });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
+// API answers hold personal data (profile, location, SOS). Never let the
+// browser or a proxy cache them, so it always gets fresh data (no 304s).
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 app.use('/api', apiRoutes);
 app.use('/api/donor', donorStatsRoutes);
 
@@ -141,43 +149,26 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 });
 
 // ─── MongoDB ──────────────────────────────────────────────────────────────────
-const ATLAS_URI = (process.env.MONGODB_URI || '').trim();
-const LOCAL_URI = 'mongodb://127.0.0.1:27017/thaiconnect';
+// One database, always: MONGODB_URI (Atlas) and the database name below. There
+// is deliberately no fallback to another database: if the connection fails we
+// say so, instead of quietly saving new accounts somewhere else.
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
+const MONGODB_DB = (process.env.MONGODB_DB || 'thaiconnect').trim();
 
 mongoose.set('strictQuery', true);
 
 async function connectDB() {
-  if (ATLAS_URI) {
-    try {
-      await mongoose.connect(ATLAS_URI, { serverSelectionTimeoutMS: 5000, socketTimeoutMS: 45000 });
-      console.log('✅ Connected to MongoDB Atlas');
-      return;
-    } catch (error) {
-      if (isProduction) {
-        throw error;
-      }
-      console.warn('⚠️  Atlas connection failed. Falling back to local MongoDB...');
-    }
+  if (!MONGODB_URI) {
+    throw new Error('MONGODB_URI is not set in backend/.env (see GETTING_STARTED.md).');
   }
-
-  if (isProduction) {
-    throw new Error('MONGODB_URI must be configured in production.');
-  }
-
-  try {
-    await mongoose.connect(LOCAL_URI, { serverSelectionTimeoutMS: 5000 });
-    console.log('✅ Connected to local MongoDB:', LOCAL_URI);
-  } catch (error) {
-    console.error('❌ Could not connect to any MongoDB instance.');
-    throw error;
-  }
+  await mongoose.connect(MONGODB_URI, { dbName: MONGODB_DB, serverSelectionTimeoutMS: 15000, socketTimeoutMS: 45000 });
+  console.log(`Connected to MongoDB (database "${MONGODB_DB}")`);
 }
 
 void connectDB().catch((error) => {
-  console.error('Database startup failed:', error instanceof Error ? error.message : error);
-  if (isProduction) {
-    process.exit(1);
-  }
+  console.error('Could not connect to MongoDB:', error instanceof Error ? error.message : error);
+  console.error('Check MONGODB_URI in backend/.env and, on Atlas, that your IP is allowed (Network Access).');
+  process.exit(1);
 });
 
 mongoose.connection.on('error', (err) => console.error('Mongoose error:', err.message));
@@ -189,17 +180,20 @@ mongoose.connection.once('open', () => startSosSweeper());
 // authenticated /api/auth/socket-ticket endpoint). We derive the user id from
 // the verified ticket — never from client input — so nobody can join another
 // user's room and eavesdrop on their SOS/medical notifications.
+// The ticket is read only from the handshake `auth` payload, never the URL
+// query string (URLs end up in proxy and server logs).
 io.use((socket, next) => {
-  const ticket =
-    (socket.handshake.auth && (socket.handshake.auth as any).token) ||
-    (socket.handshake.query && (socket.handshake.query as any).token);
-  const identity = typeof ticket === 'string' ? verifySocketTicket(ticket) : null;
-  if (!identity) {
+  const ticket = socket.handshake.auth && (socket.handshake.auth as any).token;
+  if (typeof ticket !== 'string' || !ticket) {
     return next(new Error('Unauthorized socket connection'));
   }
-  (socket.data as any).userId = identity.id;
-  (socket.data as any).role = identity.role;
-  return next();
+  verifySocketTicket(ticket)
+    .then((identity) => {
+      if (!identity) return next(new Error('Unauthorized socket connection'));
+      (socket.data as any).userId = identity.id;
+      return next();
+    })
+    .catch(() => next(new Error('Unauthorized socket connection')));
 });
 
 // ─── Socket.IO events ─────────────────────────────────────────────────────────

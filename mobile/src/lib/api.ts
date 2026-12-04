@@ -14,6 +14,7 @@ export type User = {
   avail?: Availability;
   lastDonated?: string;
   hasLocation?: boolean;
+  location?: { lat: number; lng: number } | null; // the saved position
 };
 
 export type SosAlert = {
@@ -44,6 +45,39 @@ export type Donation = {
   status: string;
   unitsDonated?: number;
   verified?: boolean;
+};
+
+// ─── Patient ─────────────────────────────────────────────────────────────────
+// One of the patient's own SOS requests (GET /sos).
+export type PatientSos = {
+  _id: string;
+  bloodGroup?: string;
+  hospital?: string;
+  requestType?: 'sos' | 'direct';
+  status: 'active' | 'dispatched' | 'resolved' | 'completed' | 'expired' | 'cancelled';
+  createdAt: string;
+  completedAt?: string;
+  acceptedDonor?: { name?: string; phone?: string; bloodGroup?: string } | null;
+};
+
+// A compatible, available donor near the patient (GET /donors/nearby).
+export type NearbyDonor = {
+  _id: string;
+  name: string;
+  bloodGroup?: string;
+  distance: string; // km
+  status?: string; // the donor's availability: 'Available' (only these are returned)
+  donationCount?: number;
+  lastDonated?: string | null;
+  location?: { coordinates: [number, number] }; // [lng, lat]
+};
+
+// GET /patient/timeline. Dates are null until a transfusion is recorded.
+export type Timeline = {
+  lastTransfusion: string | null;
+  nextTransfusion: string | null;
+  estimated: boolean;
+  status: string;
 };
 
 export type Achievements = {

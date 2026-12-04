@@ -6,7 +6,6 @@ import Sidebar from '@/components/Sidebar';
 import Topbar from '@/components/Topbar';
 import SOSModal from '@/components/SOSModal';
 import SOSPopup from '@/components/SOSPopup';
-import LocationSync from '@/components/LocationSync';
 import NotificationBridge from '@/components/NotificationBridge';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { SocketProvider } from '@/context/SocketContext';
@@ -43,6 +42,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.replace(`/dashboard/${userRole}`);
     }
   }, [pathname, router]);
+
+  // Ask the server once whether the session is still valid (it may have been
+  // ended by a logout elsewhere or a password change). If not, clear the saved
+  // profile and go to the login page instead of showing a dashboard that fails.
+  useEffect(() => {
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then((res) => {
+        if (res.status !== 401) return;
+        localStorage.removeItem('role');
+        localStorage.removeItem('user');
+        router.replace('/login');
+      })
+      .catch(() => {
+        /* offline: keep the page */
+      });
+  }, [router]);
   
   const getTitle = () => {
     if (role === 'admin') return 'Admin Dashboard';
@@ -69,7 +84,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               <SOSModal isOpen={sosOpen} onCloseAction={() => setSosOpen(false)} />
               <SOSPopup />
-              <LocationSync />
               <NotificationBridge />
             </div>
           </ErrorBoundary>

@@ -111,7 +111,7 @@ export default function SchedulePage() {
               {new Date(nextAppointment.date).toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric' })}
             </div>
             <div className="flex items-center gap-4 mt-3 text-sm opacity-90">
-              <span className="flex items-center gap-1.5"><Clock size={14} /> {nextAppointment.time}</span>
+              {nextAppointment.time && <span className="flex items-center gap-1.5"><Clock size={14} /> {nextAppointment.time}</span>}
               <span className="flex items-center gap-1.5"><MapPin size={14} /> {nextAppointment.hospital}</span>
               {nextAppointment.doctor && <span>with {nextAppointment.doctor}</span>}
             </div>
@@ -175,7 +175,7 @@ export default function SchedulePage() {
                   </div>
                   <div className="text-[12px] text-gray-400 mt-1 flex items-center gap-3">
                     <span className="flex items-center gap-1"><Calendar size={11} /> {new Date(apt.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                    <span className="flex items-center gap-1"><Clock size={11} /> {apt.time}</span>
+                    {apt.time && <span className="flex items-center gap-1"><Clock size={11} /> {apt.time}</span>}
                     <span className="flex items-center gap-1"><MapPin size={11} /> {apt.hospital}</span>
                   </div>
                   {apt.notes && <div className="text-[12px] text-gray-500 mt-1.5 bg-gray-50 px-2 py-1 rounded-md inline-block">{apt.notes}</div>}

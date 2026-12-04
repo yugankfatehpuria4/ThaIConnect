@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
 import { renderFormattedText } from '@/utils/renderFormattedText';
-import { SOCKET_EVENTS } from '@thalai/shared';
+import { SOCKET_EVENTS, isBloodGroup, isCompatible } from '@thalai/shared';
 import { useUserLocation } from '@/hooks/useUserLocation';
 
 const MapComponent = dynamic(() => import('@/components/MapComponent'), { ssr: false });
@@ -35,10 +35,12 @@ type TimelineEntry = {
   hospital: string;
 };
 
+// From GET /api/patient/timeline. Dates are null until a transfusion is recorded.
 type TimelineResponse = {
-  lastTransfusion: string;
-  avgCycle: number;
-  nextTransfusion: string;
+  lastTransfusion: string | null;
+  avgCycle: number | null;
+  nextTransfusion: string | null;
+  estimated: boolean;
   status: string;
   history: TimelineEntry[];
 };
@@ -60,10 +62,14 @@ export default function PatientDashboard() {
   const [chatTyping, setChatTyping] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [timeline, setTimeline] = useState<TimelineResponse | null>(null);
-  const { location: userLocation, status: locationStatus, retry: retryLocation } = useUserLocation();
+  const { location: userLocation, status: locationStatus, retry: retryLocation, setManualLocation } = useUserLocation();
   const [donors, setDonors] = useState<DonorMatch[]>([]);
   const [bloodFilter, setBloodFilter] = useState('all');
-  const [radiusKm, setRadiusKm] = useState(750);
+  const [radiusKm, setRadiusKm] = useState(100);
+  const [myBloodGroup, setMyBloodGroup] = useState<string | null>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newRecord, setNewRecord] = useState({ date: '', hb: '', units: '1', hospital: '' });
+  const [recordError, setRecordError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [mlPrediction, setMlPrediction] = useState<DashboardMlPrediction | null>(null);
   // const [sosAccepts, setSosAccepts] = useState<SosAcceptedPayload[]>([]);
@@ -99,11 +105,21 @@ export default function PatientDashboard() {
     fetchTimeline();
   }, []);
 
-  // Look up real donors around the patient's real location (up to 100 km,
-  // the most the backend allows). No location means no fake search.
+  // The patient's own blood group, to mark which donor groups can give to them.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('user') || 'null');
+      if (saved?.bloodGroup) setMyBloodGroup(saved.bloodGroup);
+    } catch {
+      /* no saved profile */
+    }
+  }, []);
+
+  // Real, available, compatible donors within the chosen radius of the
+  // patient's real location. No location means no search.
   useEffect(() => {
     if (!userLocation) return;
-    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=100000`, {
+    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=${radiusKm * 1000}`, {
       credentials: 'include',
     })
       .then(res => res.json())
@@ -111,7 +127,7 @@ export default function PatientDashboard() {
         if (Array.isArray(data)) setDonors(data);
       })
       .catch(console.error);
-  }, [userLocation]);
+  }, [userLocation, radiusKm]);
 
   const latestHb = timeline?.history?.length
     ? timeline.history[timeline.history.length - 1]?.hb
@@ -166,16 +182,29 @@ export default function PatientDashboard() {
     };
   }, [latestHb, avgCycleDays]);
 
-  const addTransfusion = () => {
-    fetch('/api/patient/timeline', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ hb: 11.0, units: 1, hospital: 'Local Clinic' }),
-    })
-      .then(res => res.json())
-      .then(() => fetchTimeline())
-      .catch(console.error);
+  // Saves a real transfusion the patient enters (date, Hb before it, units, hospital).
+  const addTransfusion = async () => {
+    setRecordError(null);
+    try {
+      const res = await fetch('/api/patient/timeline', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          hb: Number(newRecord.hb),
+          units: Number(newRecord.units),
+          hospital: newRecord.hospital,
+          ...(newRecord.date ? { date: newRecord.date } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Could not save the record');
+      setShowAddForm(false);
+      setNewRecord({ date: '', hb: '', units: '1', hospital: '' });
+      fetchTimeline();
+    } catch (err) {
+      setRecordError(err instanceof Error ? err.message : 'Could not save the record');
+    }
   };
 
   const sendChat = async () => {
@@ -202,31 +231,27 @@ export default function PatientDashboard() {
     }
   };
 
+  // The server already returns only compatible donors within the radius;
+  // here the patient can narrow by one blood group or by name.
   const filteredDonors = donors.filter((donor) => {
     const bloodMatches = bloodFilter === 'all' || donor.bloodGroup === bloodFilter;
     const query = searchQuery.trim().toLowerCase();
-    const searchMatches = query.length === 0 || donor.name.toLowerCase().includes(query);
-    // Distance filter: keep donors within the selected radius. Donors with an
-    // unknown/unparseable distance are kept (don't hide a real match on missing data).
-    const dist = Number(donor.distance);
-    const distanceMatches = !Number.isFinite(dist) || dist <= radiusKm;
-    return bloodMatches && searchMatches && distanceMatches;
+    return bloodMatches && (query.length === 0 || donor.name.toLowerCase().includes(query));
   });
 
-  // Offer every standard ABO/Rh category as a filter option, unioned with any
-  // groups actually present in the donor data — so all categories are selectable.
-  const STANDARD_BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-  const donorBloodGroups = [
-    'all',
-    ...new Set([...STANDARD_BLOOD_GROUPS, ...donors.map((entry) => entry.bloodGroup).filter(Boolean) as string[]]),
-  ];
+  // All eight groups; the ones that can't give to this patient are marked.
+  const STANDARD_BLOOD_GROUPS = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
+  const canGiveToMe = (group: string) =>
+    !myBloodGroup || !isBloodGroup(myBloodGroup) || !isBloodGroup(group) || isCompatible(group, myBloodGroup);
   // Selectable search radii, in km — up to 750 km.
   const RADIUS_OPTIONS = [10, 25, 50, 100, 250, 500, 750];
 
-  const diffDays = timeline ? Math.ceil((new Date(timeline.nextTransfusion).getTime() - DASHBOARD_RENDER_REFERENCE_TIME) / (1000 * 3600 * 24)) : 0;
-  const daysLabel = diffDays >= 0 ? `${diffDays} days` : `${Math.abs(diffDays)} days overdue`;
-  const lastDonationDay = timeline ? new Date(timeline.lastTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A';
-  const nextDonationDay = timeline ? new Date(timeline.nextTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A';
+  const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const diffDays = timeline?.nextTransfusion
+    ? Math.ceil((new Date(timeline.nextTransfusion).getTime() - DASHBOARD_RENDER_REFERENCE_TIME) / (1000 * 3600 * 24))
+    : null;
+  const lastTransfusionDay = timeline?.lastTransfusion ? shortDate(timeline.lastTransfusion) : 'None yet';
+  const nextTransfusionDay = timeline?.nextTransfusion ? shortDate(timeline.nextTransfusion) : null;
   const transfusionCount = timeline?.history?.length || 0;
   const donorsNearbyCount = filteredDonors.length;
   const predictedHb = mlPrediction?.predictions?.predictedHemoglobin ?? latestHb ?? null;
@@ -236,14 +261,23 @@ export default function PatientDashboard() {
     <div className="flex flex-col gap-5 animate-in fade-in duration-500">
       <div className="bg-amber-bg text-amber border border-amber/20 px-4 py-3 rounded-sm flex items-center gap-3 text-[13px] font-medium">
         <AlertIcon />
-        <span>Next transfusion due in <strong>{daysLabel}</strong> — {donorsNearbyCount} compatible donors found nearby. <strong className="underline cursor-pointer ml-1 hover:text-amber/80">Book now →</strong></span>
+        <span>
+          {diffDays === null ? (
+            <>Add your last transfusion below to see when the next one is due.</>
+          ) : diffDays >= 0 ? (
+            <>Next transfusion due in <strong>{diffDays} days</strong>{timeline?.estimated ? ' (estimate)' : ''}.</>
+          ) : (
+            <>Your transfusion is <strong>{Math.abs(diffDays)} days overdue</strong>.</>
+          )}{' '}
+          {donorsNearbyCount} compatible donor{donorsNearbyCount === 1 ? '' : 's'} available within {radiusKm} km.
+        </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard icon={<Shield size={18} />} color="red" val={transfusionCount} label="Transfusions done" change={timeline?.status || 'On schedule'} changeColor={timeline?.status === 'Overdue' ? 'text-red' : 'text-green'} />
+        <StatCard icon={<Shield size={18} />} color="red" val={transfusionCount} label="Transfusions recorded" change={timeline?.status || '—'} changeColor={timeline?.status === 'Overdue' ? 'text-red' : 'text-green'} />
         <StatCard icon={<Users2 size={18} />} color="blue" val={donorsNearbyCount} label="Donors nearby" change={donorsNearbyCount > 0 ? 'Live nearby matches' : 'No matches nearby'} changeColor={donorsNearbyCount > 0 ? 'text-green' : 'text-red'} />
         <StatCard icon={<Activity size={18} />} color="green" val={predictedHb != null ? `${predictedHb.toFixed(1)} g/dL` : 'N/A'} label="Haemoglobin (ML)" change={hbUrgency === 'HIGH' ? 'High risk (model)' : 'Stable range (model)'} changeColor={hbUrgency === 'HIGH' ? 'text-red' : 'text-green'} />
-        <StatCard icon={<Calendar size={18} />} color="amber" val={lastDonationDay} label="Last transfusion" change={`Due ${nextDonationDay}`} changeColor="text-red" />
+        <StatCard icon={<Calendar size={18} />} color="amber" val={lastTransfusionDay} label="Last transfusion" change={nextTransfusionDay ? `Next due ${nextTransfusionDay}` : 'Add a record to start'} changeColor="text-red" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -253,17 +287,20 @@ export default function PatientDashboard() {
             <span className="text-red text-xs font-medium cursor-pointer">View all →</span>
           </div>
           <div className="flex gap-2 mb-4">
-            <select value={bloodFilter} onChange={(e) => setBloodFilter(e.target.value)} className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-600 outline-none">
-              {donorBloodGroups.map((group) => (
-                <option key={group} value={group}>{group === 'all' ? 'All Groups' : group}</option>
+            <select name="bloodGroupFilter" value={bloodFilter} onChange={(e) => setBloodFilter(e.target.value)} className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-600 outline-none">
+              <option value="all">All compatible groups</option>
+              {STANDARD_BLOOD_GROUPS.map((group) => (
+                <option key={group} value={group} disabled={!canGiveToMe(group)}>
+                  {canGiveToMe(group) ? group : `${group} (can't give to you)`}
+                </option>
               ))}
             </select>
-            <select value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-600 outline-none">
+            <select name="radiusKm" value={radiusKm} onChange={(e) => setRadiusKm(Number(e.target.value))} className="border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs text-gray-600 outline-none">
               {RADIUS_OPTIONS.map((km) => (
                 <option key={km} value={km}>Within {km} km</option>
               ))}
             </select>
-            <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search donors..." className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-red transition-colors" />
+            <input name="donorSearch" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search donors..." className="flex-1 border border-gray-200 rounded-lg px-3 py-1.5 text-xs outline-none focus:border-red transition-colors" />
           </div>
           <div className="flex flex-col gap-2">
             {filteredDonors.map((d) => (
@@ -290,8 +327,31 @@ export default function PatientDashboard() {
         <div className="card">
           <div className="flex justify-between items-center mb-5">
             <h2 className="card-title">Transfusion Timeline</h2>
-            <span className="text-red text-xs font-medium cursor-pointer" onClick={addTransfusion}>Add record</span>
+            <span className="text-red text-xs font-medium cursor-pointer" onClick={() => setShowAddForm((v) => !v)}>
+              {showAddForm ? 'Cancel' : 'Add record'}
+            </span>
           </div>
+          {showAddForm && (
+            <form
+              onSubmit={(e) => { e.preventDefault(); void addTransfusion(); }}
+              className="mb-4 grid grid-cols-2 gap-2 rounded-lg border border-gray-100 p-3 text-xs"
+            >
+              <label className="flex flex-col gap-1">Date
+                <input name="transfusionDate" type="date" required value={newRecord.date} onChange={(e) => setNewRecord({ ...newRecord, date: e.target.value })} className="border border-gray-200 rounded px-2 py-1" />
+              </label>
+              <label className="flex flex-col gap-1">Hb before transfusion (g/dL)
+                <input name="hb" type="number" step="0.1" min="1" max="25" required value={newRecord.hb} onChange={(e) => setNewRecord({ ...newRecord, hb: e.target.value })} className="border border-gray-200 rounded px-2 py-1" />
+              </label>
+              <label className="flex flex-col gap-1">Units
+                <input name="units" type="number" min="1" max="10" required value={newRecord.units} onChange={(e) => setNewRecord({ ...newRecord, units: e.target.value })} className="border border-gray-200 rounded px-2 py-1" />
+              </label>
+              <label className="flex flex-col gap-1">Hospital
+                <input name="hospital" type="text" required value={newRecord.hospital} onChange={(e) => setNewRecord({ ...newRecord, hospital: e.target.value })} className="border border-gray-200 rounded px-2 py-1" />
+              </label>
+              {recordError && <p className="col-span-2 text-red">{recordError}</p>}
+              <button type="submit" className="col-span-2 rounded bg-red px-3 py-1.5 font-semibold text-white">Save transfusion</button>
+            </form>
+          )}
           <div className="relative pl-5 border-l-2 border-gray-100 flex flex-col gap-4">
             {timeline?.history?.length ? timeline.history.map((t, i) => (
               <TimelineItem key={i} dot="bg-green" date={new Date(t.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${i + 1}`} desc={`${t.units} units · ${t.hospital} · Hb ${t.hb}`} />
@@ -299,7 +359,7 @@ export default function PatientDashboard() {
               <p className="text-xs text-gray-400">No transfusions recorded yet. Use “Add record” after each one.</p>
             )}
             {timeline?.nextTransfusion ? (
-              <TimelineItem dot="bg-red animate-sos-pulse" date={new Date(timeline.nextTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${(timeline.history?.length || 0) + 1} — ${(timeline.status || 'pending').toUpperCase()}`} desc={`Estimated from a ${timeline.avgCycle}-day cycle`} highlight />
+              <TimelineItem dot="bg-red animate-sos-pulse" date={new Date(timeline.nextTransfusion).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} title={`Transfusion #${(timeline.history?.length || 0) + 1} — ${(timeline.status || 'pending').toUpperCase()}`} desc={timeline.estimated ? 'Estimate: the usual 21-day cycle from your last record' : `From your average ${timeline.avgCycle}-day cycle`} highlight />
             ) : null}
           </div>
         </div>
@@ -312,7 +372,7 @@ export default function PatientDashboard() {
              <span className="chip chip-green"><span className="chip-dot"></span>{filteredDonors.filter((entry) => entry.status === 'Available').length} Active</span>
           </div>
           <div className="flex-1 w-full rounded-xl overflow-hidden relative border border-gray-200">
-            <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} />
+            <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} onPickLocation={setManualLocation} />
           </div>
         </div>
 
@@ -337,7 +397,7 @@ export default function PatientDashboard() {
              )}
           </div>
           <div className="mt-3 pt-3 border-t border-gray-100 flex gap-2">
-            <input value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendChat()} placeholder="Ask about thalassemia, diet..." className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-red transition-colors" />
+            <input name="chatMessage" value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && sendChat()} placeholder="Ask about thalassemia, diet..." className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-[13px] outline-none focus:border-red transition-colors" />
             <button onClick={sendChat} className="w-9 h-9 bg-red text-white flex items-center justify-center rounded-xl hover:bg-red-dark transition-colors"><ArrowUp size={16}/></button>
           </div>
         </div>

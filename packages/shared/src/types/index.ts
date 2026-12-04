@@ -24,7 +24,19 @@ export const SOCKET_EVENTS = {
   SOS_ACCEPTED: 'sos-accepted', // to the patient: a donor accepted
   SOS_STATUS: 'sos-status', // to everyone on an SOS: it was completed or cancelled
   DONOR_LOCATION: 'donor-location', // to the patient: where the accepted donor is now
+  DONATION_RECORDED: 'donation-recorded', // to the donor: the patient confirmed the donation
 } as const;
+
+// One signed-in device or browser, as listed by GET /auth/sessions.
+export interface SessionInfo {
+  id: string;
+  client: 'web' | 'desktop' | 'mobile';
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  current: boolean;
+}
 
 export interface SessionUser {
   id: string;

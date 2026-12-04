@@ -1,4 +1,4 @@
-import type { Availability, BloodGroup, SessionUser } from '../types';
+import type { Availability, BloodGroup, SessionInfo, SessionUser } from '../types';
 
 // One API client for every app. The only difference between platforms is how
 // a request is signed in: the web uses its cookie, the phone app sends a
@@ -76,6 +76,14 @@ export function createApiClient(options: ApiClientOptions) {
       logout: () => request<{ message: string }>('/auth/logout', { method: 'POST' }),
       me: () => request<{ user: SessionUser }>('/auth/me'),
       socketTicket: () => request<{ ticket: string }>('/auth/socket-ticket'),
+      changePassword: (currentPassword: string, newPassword: string) =>
+        request<{ message: string; otherSessionsSignedOut: number }>('/auth/password', {
+          method: 'POST',
+          body: { currentPassword, newPassword },
+        }),
+      sessions: () => request<{ sessions: SessionInfo[] }>('/auth/sessions'),
+      revokeSession: (sid: string) =>
+        request<{ message: string; current: boolean }>(`/auth/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' }),
     },
     me: {
       setLocation: (lat: number, lng: number) =>

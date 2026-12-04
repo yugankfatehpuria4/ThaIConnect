@@ -19,7 +19,12 @@ type AlertsContextValue = {
   accepted: Record<string, SosAlert>;
   findAlert: (id: string) => SosAlert | undefined;
   respond: (sosId: string, response: 'accepted' | 'rejected') => Promise<RespondResult>;
+  // Patients: the latest "a donor accepted your SOS" event from the live
+  // connection (null until one arrives). Patient screens refresh on it.
+  donorAccepted: DonorAccepted | null;
 };
+
+export type DonorAccepted = { donorName?: string; donorPhone?: string; hospital?: string; at: number };
 
 const AlertsContext = createContext<AlertsContextValue | null>(null);
 
@@ -36,6 +41,9 @@ async function fetchAlerts(): Promise<FetchResult> {
 export function AlertsProvider({ children }: { children: ReactNode }) {
   const { status, user, refreshUser } = useAuth();
   const signedIn = status === 'signedIn';
+  // Only donors have SOS alerts to fetch; patients only listen for acceptances.
+  const isDonor = user?.role === 'donor';
+  const [donorAccepted, setDonorAccepted] = useState<DonorAccepted | null>(null);
 
   const [alerts, setAlerts] = useState<SosAlert[]>([]);
   const [accepted, setAccepted] = useState<Record<string, SosAlert>>({});
@@ -55,10 +63,11 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    if (!isDonor) return;
     setLoading(true);
     applyFetch(await fetchAlerts());
     setLoading(false);
-  }, [applyFetch]);
+  }, [applyFetch, isDonor]);
 
   // Live updates while the app is open. The backend emits `sos-alert` to this
   // donor's private room; the handshake uses a 60s ticket fetched fresh on
@@ -83,6 +92,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       if (!socket.active) retry = setTimeout(() => socket.connect(), 5000);
     });
     socket.on('sos-alert', () => void refresh());
+    socket.on('sos-accepted', (data: Omit<DonorAccepted, 'at'>) => setDonorAccepted({ ...data, at: Date.now() }));
     return () => {
       clearTimeout(retry);
       socket.removeAllListeners();
@@ -97,7 +107,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signedIn) return;
     let active = true;
-    void fetchAlerts().then((result) => active && applyFetch(result));
+    if (isDonor) void fetchAlerts().then((result) => active && applyFetch(result));
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       void refresh();
@@ -108,7 +118,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       active = false;
       sub.remove();
     };
-  }, [signedIn, refresh, applyFetch, user, refreshUser]);
+  }, [signedIn, isDonor, refresh, applyFetch, user, refreshUser]);
 
   const findAlert = useCallback(
     (id: string) => alertsRef.current.find((a) => a._id === id) ?? accepted[id],
@@ -133,8 +143,8 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   }, [refresh, refreshUser]);
 
   const value = useMemo(
-    () => ({ alerts, loading, error, live, refresh, accepted, findAlert, respond }),
-    [alerts, loading, error, live, refresh, accepted, findAlert, respond],
+    () => ({ alerts, loading, error, live, refresh, accepted, findAlert, respond, donorAccepted }),
+    [alerts, loading, error, live, refresh, accepted, findAlert, respond, donorAccepted],
   );
 
   return <AlertsContext.Provider value={value}>{children}</AlertsContext.Provider>;

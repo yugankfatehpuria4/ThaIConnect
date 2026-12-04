@@ -2,10 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { DonorMap } from '@/components/DonorMap';
 import { alertDistanceKm } from '@/components/SosCard';
 import { BloodBadge, Button, Card, EmptyState, Notice, Pill, Screen } from '@/components/ui';
 import type { SosAlert } from '@/lib/api';
 import { minutesLeft, timeAgo } from '@/lib/format';
+import { useCurrentCoords } from '@/lib/location';
 import { colors, space, type } from '@/lib/theme';
 import { useAlerts } from '@/state/alerts';
 
@@ -25,6 +27,8 @@ export default function SosDetailScreen() {
   const { id, action } = useLocalSearchParams<{ id: string; action?: string }>();
   const router = useRouter();
   const { findAlert, refresh, respond, loading } = useAlerts();
+  // Your live position, followed while this screen is open (for the map and distance).
+  const me = useCurrentCoords({ follow: true });
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +130,21 @@ export default function SosDetailScreen() {
         {km !== null ? <Detail icon="navigate-outline" label="Distance" value={`${km.toFixed(1)} km from you`} /> : null}
         <Detail icon="time-outline" label="Requested" value={timeAgo(alert.createdAt)} />
       </Card>
+
+      {/* You (red) and where the blood is needed (blue). */}
+      <DonorMap
+        me={me}
+        donors={[
+          {
+            lat: alert.location.coordinates[1],
+            lng: alert.location.coordinates[0],
+            name: alert.hospital || 'Patient location',
+            bloodGroup: alert.bloodGroup,
+            distance: km !== null ? km.toFixed(1) : undefined,
+          },
+        ]}
+        height={220}
+      />
 
       {error ? <Notice tone="brand" title="Could not respond" body={error} /> : null}
 

@@ -36,18 +36,19 @@ export default function FindDonorsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [bloodFilter, setBloodFilter] = useState('all');
+  const [radiusKm, setRadiusKm] = useState(100);
   const [selectedDonor, setSelectedDonor] = useState<string | null>(null);
-  const { location: userLocation, status: locationStatus, retry: retryLocation } = useUserLocation();
+  const { location: userLocation, status: locationStatus, retry: retryLocation, setManualLocation } = useUserLocation();
   const [requestLoadingId, setRequestLoadingId] = useState<string | null>(null);
   const [requestMessage, setRequestMessage] = useState<string | null>(null);
   const [requestedIds, setRequestedIds] = useState<Set<string>>(new Set());
   const [profileLoading, setProfileLoading] = useState(false);
   const [activeProfile, setActiveProfile] = useState<DonorProfile | null>(null);
 
-  // Search for real donors around the patient's real location, up to 100 km.
+  // Real, available, compatible donors within the chosen radius of the patient's real location.
   useEffect(() => {
     if (!userLocation) return;
-    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=100000`, {
+    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=${radiusKm * 1000}`, {
       credentials: 'include',
     })
       .then(res => res.json())
@@ -56,7 +57,7 @@ export default function FindDonorsPage() {
       })
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [userLocation]);
+  }, [userLocation, radiusKm]);
 
   // Without a location there is nothing to search, so stop showing a spinner.
   const searching = locationStatus === 'locating' || (locationStatus === 'ready' && loading);
@@ -150,6 +151,15 @@ export default function FindDonorsPage() {
               <option key={bg} value={bg}>{bg === 'all' ? 'All Blood Groups' : bg}</option>
             ))}
           </select>
+          <select
+            value={radiusKm}
+            onChange={e => setRadiusKm(Number(e.target.value))}
+            className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-red transition-colors bg-white"
+          >
+            {[10, 25, 50, 100, 250, 500, 750].map(km => (
+              <option key={km} value={km}>Within {km} km</option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -160,7 +170,7 @@ export default function FindDonorsPage() {
           <span className="chip chip-green"><span className="chip-dot"></span>{filteredDonors.filter(d => d.status === 'Available' || d.avail === 'Available').length} Active</span>
         </div>
         <div className="flex-1 w-full rounded-xl overflow-hidden relative border border-gray-200">
-          <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} />
+          <MapComponent userLocation={userLocation} donors={filteredDonors} status={locationStatus} onRetry={retryLocation} onPickLocation={setManualLocation} />
         </div>
       </div>
 

@@ -1,0 +1,858 @@
+\documentclass[12pt,a4paper]{report}
+
+%=== PACKAGES ===
+\usepackage[a4paper, left=1.5in, right=1in, top=1in, bottom=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{placeins}
+\usepackage{parskip}
+\usepackage{times}
+\usepackage{listings}
+
+\graphicspath{{./}}
+
+%=== LINE SPACING ===
+\onehalfspacing
+
+%=== HEADER/FOOTER ===
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%=== CHAPTER TITLE FORMAT ===
+\titleformat{\chapter}[display]
+  {\normalfont\Large\bfseries\centering}
+  {Chapter \thechapter}
+  {10pt}
+  {\large}
+\titlespacing*{\chapter}{0pt}{30pt}{20pt}
+
+%=== HYPERREF SETUP ===
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+%============================================================
+\begin{document}
+
+%=== ROMAN PAGE NUMBERING FOR FRONT MATTER ===
+\pagenumbering{roman}
+
+%------------------------------------------------------------
+% TITLE PAGE
+%------------------------------------------------------------
+\begin{titlepage}
+\begin{center}
+
+{\LARGE\bfseries ThalAI Connect}
+\vspace{0.4cm}
+
+{\large\bfseries AI-Powered Real-Time Blood Donation \& Patient Support Platform}
+
+\vspace{0.6cm}
+{\large\itshape
+A project submitted for partial fulfillment of the\\
+requirements for the award of the degree of}
+
+\vspace{0.6cm}
+{\Large\bfseries Bachelor of Technology}\\
+\vspace{0.5cm}
+{\Large\bfseries In}\\
+\vspace{0.5cm}
+{\Large\bfseries Computer Science and Engineering}
+\vspace{0.8cm}
+\\
+\includegraphics[width=3.5cm]{iiit_logo.png}
+\\
+\vspace{0.5cm}
+{\large\itshape Submitted by}
+
+\vspace{0.5cm}
+{\Large\bfseries Yugank Fatehpuria \hspace{4cm} Aryan Rana}\\[6pt]
+{\large Roll no : 12311058 \hspace{4cm} Roll no : 12311059}
+
+\vspace{1cm}
+{\large Under the supervision of}
+
+\vspace{0.5cm}
+{\Large\bfseries Dr.\ B. S. Bhati}\\[4pt]
+{\normalsize Assistant Professor}
+
+\vspace{1cm}
+
+{\large\bfseries INDIAN INSTITUTE OF INFORMATION TECHNOLOGY\\
+SONEPAT}
+
+\vspace{0.1cm}
+{\normalsize April 2026}
+
+\end{center}
+\end{titlepage}
+
+%------------------------------------------------------------
+% CERTIFICATE PAGE
+%------------------------------------------------------------
+\newpage
+\thispagestyle{plain}
+
+\begin{center}
+{\LARGE\bfseries Certificate}
+\end{center}
+
+\vspace{0.8cm}
+
+\noindent
+This is to certify that the project entitled \textbf{``ThalAI Connect: AI-Powered Real-Time Blood
+Donation \& Patient Support Platform''} has been successfully carried out by \textbf{Yugank Fatehpuria,Aryan Rana}
+under my supervision and guidance.
+
+\vspace{0.6cm}
+
+\noindent
+The work presented in this project is original and has been submitted in partial fulfillment of the
+requirements for the award of the degree of \textbf{Bachelor of Technology (B.Tech) in Computer
+Science and Engineering}.
+
+\vspace{0.6cm}
+
+\noindent
+This work has not been presented, either in whole or in part, for the award of any other degree or
+diploma to this or any other institution.
+
+\vspace{2.5cm}
+
+\noindent\textbf{Date:} \underline{\hspace{4cm}}
+\hfill
+\begin{minipage}[t]{7cm}
+\raggedright
+(\textbf{Dr. B.S. Bhati})\\
+Supervisor\\
+Department of Computer Science and Engineering,\\
+Indian Institute of Information Technology,\\
+Sonepat-131201, Haryana, India
+\end{minipage}
+
+%------------------------------------------------------------
+% SELF DECLARATION
+%------------------------------------------------------------
+\newpage
+\chapter*{Self Declaration}
+\addcontentsline{toc}{chapter}{Self Declaration}
+
+I hereby declare that the work presented in this project titled \textbf{``ThalAI Connect:
+AI-Powered Real-Time Blood Donation \& Patient Support Platform''} is original and carried out
+by me.I have adhered to fitting ethical guidelines in the production of this project and have acknowledged duly all information sources.
+
+This work has not been submitted previously, either in full or in part, for the award of any degree
+or diploma in any institution.
+
+\vspace{2cm}
+
+\noindent\textbf{Date:} \underline{\hspace{4cm}}
+
+\vspace{1.5cm}
+
+\noindent
+(Yugank Fatehpuria,Aryan Rana)\\
+Roll No: 12311058, 12311059\\
+Department of Computer Science and Engineering\\
+Indian Institute of Information Technology, Sonepat-131201, Haryana, India
+
+%------------------------------------------------------------
+% ACKNOWLEDGEMENTS
+%------------------------------------------------------------
+\newpage
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+
+I express my sincere gratitude to my supervisor, \textbf{Dr. B.S. Bhati}, for his/her valuable
+guidance, continuous support, and encouragement throughout the completion of this project.
+His/Her expertise in the field of full-stack web development and artificial intelligence greatly
+contributed to the successful execution of this work.
+
+I am also thankful to the Department of Computer Science and Engineering, IIIT Sonepat, for
+providing the necessary resources, infrastructure, and academic environment to carry out this
+project.
+
+I would like to acknowledge the Blood Warriors organization for publicly highlighting the challenges
+faced by thalassemia patients across India, which served as the foundational inspiration for this
+project.
+
+I thank my classmates and friends for their collaborative brainstorming sessions and moral support
+during the challenging phases of development and debugging.
+
+Finally, my heartfelt gratitude goes to my parents and family for their unwavering belief, endless
+patience, and unconditional support throughout my academic journey. This project has taught me
+resilience, problem-solving, and the immense value of technology in transforming lives.
+
+\vspace{1cm}
+\noindent (Yugank Fatehpuria,Aryan Rana)\\
+Roll No: 12311058, 12311059\\
+Email:yugankfatehpuria12311058@iiitsonepat.ac.in,aryanranabcs12311059@iiitsonepat.ac.in
+
+%------------------------------------------------------------
+% ABSTRACT
+%------------------------------------------------------------
+\newpage
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Donors and patients in india still struggle with thalassemia, which impacts over 100,000 individuals relying heavily on regular transfusions. Without a central hub, connections are scattered - manual updates take the place of real action, costs stay high, and no one can easily talk to others about care plans.
+
+Instant alerts appear in a single feed where both doctors and volunteers see urgent signs, early warnings about health shifts, and bot-led answers to common questions. The setup works across roles - from nurses to local helpers, with a clean layout focused on user needs.
+
+Microservices keep everything running smoothly, frontend uses Next. Js 15 and tailwind CSS v4; backend handles requests by Node, js, Express. Also, js, and TypeScript, pulling data from MongoDB. Live notifications come through Socket, and iO although Python-powered Flask models run XGBoost forecasts for hemoglobin drops or anemia risks. A GPT-3 model steps in during tricky patient conversations, guiding through five quick response stages.
+
+Real-time interaction built into the app proves tech helps solve actual problems in clinics. At least in theory, newer features might include scanning lab reports with OCR, sending updates using Twilio SMS, and matching donors using nearby location info.
+
+\vspace{0.8cm}
+\noindent\textbf{Keywords:} Thalassemia, Blood Donation Platform, Real-Time SOS, XGBoost,
+Next.js, Node.js, Socket.io, Machine Learning, Full-Stack Development
+
+%------------------------------------------------------------
+% LIST OF ABBREVIATIONS
+%------------------------------------------------------------
+\newpage
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+
+\begin{tabular}{ll}
+\textbf{Abbreviation} & \textbf{Full Form} \\[6pt]
+AI         & Artificial Intelligence \\
+API        & Application Programming Interface \\
+CBC        & Complete Blood Count \\
+CSS        & Cascading Style Sheets \\
+EDA        & Event-Driven Architecture \\
+GPT        & Generative Pre-trained Transformer \\
+Hb         & Hemoglobin \\
+HTTP       & HyperText Transfer Protocol \\
+JWT        & JSON Web Token \\
+MCH        & Mean Corpuscular Hemoglobin \\
+MCHC       & Mean Corpuscular Hemoglobin Concentration \\
+MCV        & Mean Corpuscular Volume \\
+ML         & Machine Learning \\
+NLP        & Natural Language Processing \\
+NoSQL      & Non-Relational Database (Not Only SQL) \\
+ODM        & Object Document Mapper \\
+PCV        & Packed Cell Volume \\
+RBAC       & Role-Based Access Control \\
+RAG        & Retrieval-Augmented Generation \\
+RBC        & Red Blood Cell \\
+RDW        & Red Cell Distribution Width \\
+REST       & Representational State Transfer \\
+SOS        & Emergency Alert / Save Our Souls \\
+TypeScript & Typed superset of JavaScript \\
+UI/UX      & User Interface / User Experience \\
+XGBoost    & eXtreme Gradient Boosting \\
+\end{tabular}
+
+%------------------------------------------------------------
+% TABLE OF CONTENTS
+%------------------------------------------------------------
+\newpage
+\tableofcontents
+
+\newpage
+\listoffigures
+\addcontentsline{toc}{section}{List of Figures}
+
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+
+%============================================================
+% MAIN CONTENT --- ARABIC PAGE NUMBERING
+%============================================================
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%------------------------------------------------------------
+% CHAPTER 1: PREAMBLE
+%------------------------------------------------------------
+
+\chapter{Preamble}
+
+\section{Introduction}
+
+Blood disorders represent one of the most pressing yet important topics in the Indian healthcare system. Among them, Thalassemia — a genetic variant characterized by deficient hemoglobin the — stands out for its scale and the chronic with it places on patients, families, and the infrastructure. India is home to the world’s largest thalassemia-affected population, with over 300 patients currently living with the condition and approximately up to 30 children born with Thalassemia Major each year.
+
+Patients with Thalassemia Major depend on lifelong, regular blood supply — typically every 2 to 4 hours — to maintain hemoglobin content above a clinically safe threshold. Beyond transfusions, patients require iron reduction with, regular specialist monitoring, and general psychosocial support. Yet the natural ecosystem fails these patients on an every front.
+
+This project, ThalAI Connect, is a reaction to this systemic failure. It is a full-stack, AI-augmented web platform that supports modern software in — real-time communication, machine intelligence, and conversational AI — to achieve a centralized, data-driven, and humane solution for protecting the thalassemia support ecosystem.
+
+
+\section{Problem Statement}
+
+The existing blood donation and patient protection ecosystem for thalassemia patients in India is fragmented, reactive, and inefficient. The following critical challenges define the problem space:
+
+\begin{itemize}
+    \item \textbf{Critical Supply-Demand Mismatch}: Patients in urgent care of blood transfusions are left to manually post appeals on social network, WhatsApp online, or rely on personal networks. There exists no dedicated, real-time system that can match a patient’s emergency service with a compatible, unknown donor.
+    \vspace{0.5cm}
+    \item \textbf{Reactive Healthcare Management}: Patients typically have transfusions after experiencing severe symptoms such as extreme fatigue, nausea, or fainting. There is no proactive monitoring tool that can predict — impacts on a patient’s blood parameters — when their hemoglobin concentration will be below a safe threshold, enabling timely pre-emptive action.
+    \item \textbf{Fragmented and Uncoordinated Communication}: Patients, donors, hospital staff, and technical services operate in silos. There is no unified platform where a physician can trigger an emergency, a donor can appear, and an administrator can oversee the entire spectrum of blood donor events.
+    \item \textbf{Lack of Public Awareness and Donor Retention}: Most blood recipients do not receive any feedback about the extent of their donation. This absence of acknowledgment significantly reduced repeat donation without, shrinking the available donor pool over time.
+    \item \textbf{High Treatment Cost and Accessibility Barriers}: Patients from low-income backgrounds often lack sources of government financial, reimbursement options, or nearby thalassemia treatment centers, further increased their vulnerability.
+
+\end{itemize}
+\vspace{1cm}
+
+\section{Motivation}
+
+The inspiration for ThalAI Connect arose mostly from witnessing the internal struggles of Thalassemia patients and their care. The Blood Warriors organization, which and India’s Blood Bridge initiative, has documented thousands of patients where some went without timely transfusions due to donor involvement — not because donors did not exist, but because no efficient donors needed to connect them at the right moment.
+
+The emergence of powerful, accessible technology — include WebSocket-based fast communication, gradient boosting machine based models, and large language models — presents a unique model to bridge this issue through intelligent software engineering. The motivation was as: if technology can power real-time ride-sharing, food storage, and financial markets, it can equally power a system that saves time through smarter blood donor coordination.
+\vspace{2cm}
+
+\section{Project Objectives}
+
+The primary aim of this project is to design, implement, and manage a full-stack web application that addresses the stated challenges through the following specific objectives:
+
+\begin{enumerate}
+    \item \textbf{Develop a Real-Time SOS Emergency Engine}:  To build a WebSocket-based system (using Socket.io) that requires patients to trigger one-click emergency blood requests and instantly contact all compatible, live donors through real-time push alerts on their dashboards.
+
+    \item \textbf{Implement Intelligent Donor-Patient Matching}: To develop backend logic that filters donors based on blood bank compatibility, current availability status, and post-donation recovery windows, ensuring only eligible donations are notified for any given SOS.
+
+    \item \textbf{Build Predictive Health Analytics using Machine Learning}: To train and integrate XGBoost-based models that accept CBC blood report abnormalities and predict a patient’s future hemoglobin profile status and anemia type classification, developing actionable clinical decision support.
+    \item \textbf{Integrate a Conversational AI Health Assistant}: To install an OpenAI GPT-3.5-powered chatbot, built with contextual thalassemia knowledge, that can answer patient queries on diet, transfusion center, location, and platform usage.
+    \item \textbf{Design Role-Based Multi-Dashboard Architecture}: To keep distinct, secure dashboards for three user roles — Patient, Donor, and Administrator — with appropriate access controls and support for each.
+    \item \textbf{Promote Donor Retention through Gamification}: To build an achievement and badge system that recognizes donors for repeat and, acknowledging their contribution and creating an emotional feedback network that gets continued participation.
+\end{enumerate}
+
+%------------------------------------------------------------
+% CHAPTER 2: LITERATURE REVIEW
+%------------------------------------------------------------
+\chapter{Literature Review}
+
+\section{Background and Existing Solutions}
+
+The challenge of coordinating blood donation and patient protection is not related to the digital health space. Several platforms and programs have tried to address different aspects of this problem. A review of existing solutions showed significant gaps that ThalAI Connect is positioned to fill.
+
+\section{Existing Blood Donation Platforms}
+
+e-RaktKosh, launched by the Government of India’s National Blood Transfusion Council, provides a national digital registry of blood banks. While it enables users to locate blood banks and check current blood stock, it is a passive information system with no real-time emergency coordination, no donor-patient direct communication, and no predictive health features.
+
+The Blood Warriors’ Blood Bridge initiative is a volunteer-driven social network that connects donors and patients primarily through WhatsApp groups and manual outreach. While effective within its community, it lacks automated matching, real-time notifications, and any form of patient health monitoring.
+
+General-purpose platforms such as iDonate and Donate Blood India provide basic donor registration and search, but do not offer emergency SOS capabilities, AI-driven analytics, or any degree of role-specific workflow management.
+
+\section{Real-Time Web Technologies}
+
+WebSocket-based communication has become the industry standard for real-time applications. Socket.io, built on top of the WebSocket protocol, provides reliable, event-driven bidirectional communication with automatic fallback mechanisms. It has been successfully deployed in applications ranging from collaborative tools to financial trading platforms and is well-suited for the low-latency, high-reliability requirements of a medical SOS system.
+
+Event-Driven Architecture (EDA) is the theoretical foundation for the SOS engine in ThalAI Connect. In EDA, components communicate through events rather than direct calls, ensuring loose coupling, high scalability, and the ability to broadcast state changes to multiple subscribers simultaneously — exactly what is needed when a single SOS event must notify multiple donors in real time.
+
+\section{Machine Learning in Healthcare}
+
+Various researchers have investigated the role of machine learning in predictive healthcare analytics. XGBoost (Chen \& Guestrin, 2016)~\cite{chen2016}, a gradient-boosted decision tree approach, has emerged as a leading performer on structured medical datasets. In addition to its ability to handle missing data, it effectively mitigates overfitting through regularization and provides interpretable feature importance, making it highly suitable for clinical prediction tasks based on blood panel parameters such as CBC reports.Studies on hemoglobin prediction using CBC parameters have demonstrated that ensemble learning techniques achieve strong predictive accuracy, thereby supporting the effectiveness and reliability of the XGBoost-based regression model employed in ThalAI Connect.
+
+\section{Conversational AI in Patient Support}
+
+Large Language Models (LLMs), especially those from the GPT series, have shown immense capability in patient-related healthcare sectors. With the help of cleverly designed prompt structures, models like GPT-3. 5 and later versions can come up with correct, compassionate, and situation-aware answers to medical questions, refer patients to the right help, and spot the most dangerous cases that need quick response.
+
+\section{Research Gap and Justification}
+
+The literature review shows that although the various parts such as real-time alert systems, blood donation websites, health prediction models, and AI chatbots have been researched and implemented separately, there is no platform to date which combines all these features in one integrated and harmonious system that is especially designed for the community of thalassemia patients. ThalAI Connect addresses this issue by combining real-time emergency response, health monitoring of a preventive nature, and smart patient assistance all in one full-stack platform.
+
+%------------------------------------------------------------
+% CHAPTER 3: SYSTEM DESIGN AND ARCHITECTURE
+%------------------------------------------------------------
+\chapter{System Design and Architecture}
+
+\section{Overview}
+
+ThalAI Connect has been conceived as a microservices system where each component is separated from others for scalable, modular, and independent deployment purposes. The whole system is divided into four main services: the Frontend Service, the Backend API Service, Real-Time Engine, and the AI Service. These services are dedicated to different functionality areas and communicate with each other through well-defined interfaces.
+
+\section{High-Level Architecture}
+
+The four core services are described below:
+
+\begin{itemize}
+    \item \textbf{Frontend Service (Next.js 15)}: An SSR (server side rendering) and CSR (client side reactive) web app with role-dedicated dashboards for Patient, Donor and Admin users. It employs HTTPS REST calls for Backend API communication and WebSocket for Real-Time Engine.
+    \item \textbf{Backend API (Node.js / Express.js / TypeScript)}: The primary central part of the system. It is responsible for user authentication (JWT based), all data manipulation operations on MongoDB through Mongoose, SOS lifecycle management, donor matching logic, and the redirection of AI requests for inference to AI Service.
+    \item \textbf{Real-Time Engine (Socket.io)}: It is a backend component that keeps the list of active WebSocket connections with clients. In addition to sending SOS alerts, it also communicates [clients'] real-time status and supports live chatting of matched patients and donors.
+    \item \textbf{AI Service (Python / Flask)}: The microservice at this end hosts the XGBoost models trained for predicting hemoglobin at the same time it is the point of contact for the integration of OpenAI GPT-3. 5 API for the chat assistant.
+\end{itemize}
+
+\section{Technology Stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology Stack Overview}
+\label{tab:techstack}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{tabular}{|p{3.5cm}|p{4.5cm}|p{6cm}|}
+\hline
+\textbf{Layer} & \textbf{Technology} & \textbf{Purpose} \\
+\hline
+
+User Interface   & Next.js 15, Tailwind CSS v4         & Responsive and role-based dashboards \\
+\hline
+UI Components    & Lucide Icons, Framer Motion         & Icons and smooth UI animations \\
+\hline
+Backend API      & Node.js, Express.js, TypeScript     & REST APIs, authentication, business logic \\
+\hline
+Database         & MongoDB with Mongoose               & NoSQL database and schema management \\
+\hline
+Real-Time Layer  & Socket.io (WebSocket)               & Instant SOS alerts and live updates \\
+\hline
+AI / ML Service  & Python, Flask, XGBoost              & Health prediction and inference APIs \\
+\hline
+ML Libraries     & Scikit-learn, Pandas, NumPy         & Model training and data processing \\
+\hline
+LLM Integration  & OpenAI GPT-3.5 API                  & Conversational AI assistant \\
+\hline
+Authentication   & JWT (JSON Web Tokens)               & Secure role-based access control \\
+\hline
+
+\end{tabular}
+\end{table}
+
+\section{Database Design}
+
+The MongoDB schema is designed for high relational integrity within a NoSQL environment. The
+key document models are described below:
+
+\begin{itemize}
+    \item \textbf{User Model}: Implement role-based access control (Patient / Donor / Admin) that is connected with user authentication and protected through JWT-based middleware for securing the API.
+    \item \textbf{DonorProfile Model}: Update User model with blood group, number of donations, availability (Available / Unavailable / In Recovery) and location for effective donor search and match by proximity.
+    \item \textbf{SOSAlert Model}: Manage statuses of emergency blood requests (PENDING ACCEPTED RESOLVED) while saving patient info, necessary blood type, place, and donor details.
+    \item \textbf{DonationHistory Model}: Document the entire blood donation record to calculate donor accomplishments, contribution points, and reputation levels.
+    % \item \textbf{ChatMessage Model}: Stores communication between patient and donor within an SOS event for traceability.
+\end{itemize}
+
+\section{Data Flow Diagrams}
+
+% \noindent\textit{NOTE FOR STUDENT: This section requires you to insert system diagrams. The
+% following diagrams should be added here:}
+
+\begin{itemize}
+
+\item \textit{High-Level Architecture Diagram}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.75\linewidth]{architecture.png}
+\captionof{figure}{High-Level Architecture Diagram}
+\end{center}
+\vspace{0.8cm}
+
+\item \textit{SOS Emergency Workflow Diagram}
+\begin{center}
+\includegraphics[width=1.1\linewidth]{sos_workflow.png}
+\captionof{figure}{SOS Emergency Workflow Diagram}
+\vspace{0.8cm}
+\end{center}
+\vspace{0.8cm}
+
+\item \textit{Health Guard Workflow Diagram}
+\begin{center}
+\includegraphics[width=0.5\linewidth]{health_workflow.png}
+\captionof{figure}{Health Guard Workflow Diagram}
+\end{center}
+\vspace{0.8cm}
+
+\item \textit{SOSAlert Entity Relationship Diagram}
+\begin{center}
+\includegraphics[width=0.75\linewidth]{er_diagram.png}
+\captionof{figure}{SOSAlert Entity Relationship Diagram}
+\end{center}
+\vspace{0.8cm}
+\end{itemize}
+
+
+%------------------------------------------------------------
+% CHAPTER 4: IMPLEMENTATION
+%------------------------------------------------------------
+\chapter{Implementation}
+
+\section{Frontend Implementation (Next.js 15)}
+
+Next.js 15 is the main technology behind the frontend. This gives us both server-side rendering (SSR) and static site generation (SSG) capabilities to deliver a powerful user experience and great SEO results. The application is beautifully designed using the latest version of Tailwind CSS (v4), and UI animations are handled skillfully by Framer Motion tool. Besides, a really nice and very consistent icon library is provided by Lucide Icons.
+
+\subsection{Role-Based Dashboards}
+
+What really stands out is how different each interface feels - like stepping into a new world based on who it is logged in as.
+
+\begin{itemize}
+    \item \textbf{Patient Dashboard}: One shows live hemoglobin trends, CBC forms for AI evaluation, a single tap SOS button, current SOS alerts, chat with matched donors, and an AI assistant floating nearby..
+    \item \textbf{Donor Dashboard}: Another displays incoming SOS pop-ups with patient data, blood type needs, location, donation history, badges, and a toggle to check availability.
+    \item \textbf{Admin Dashboard}:A third offers a wide shot of ongoing SOS cases, donor stats, user lists managed centrally, and system performance indicators, all seen at once.
+\end{itemize}
+
+\subsection{SOS User Interface Flow}
+
+With a donor accepting the SOS, the interface jumps straight to showing contact info and unlocks in-app chat. The frontend pulls data from the backend using Socket.
+Awaiting confirmation, users see a "Waiting for response" screen until someone agrees, when everything shifts to active conversation mode.
+
+\section{Backend API Implementation (Node.js / Express.js)}
+
+The backend is developed using Node. js with Express. js, using TypeScript for type safety of all API contracts. The server follows a layered architectural style:
+Routes $\rightarrow$ Controllers $\rightarrow$ Services $\rightarrow$ Models.
+
+\subsection{Authentication System}
+
+User authentication is done with JSON Web Token (JWT). After a successful login, the server sends out a signed JWT which encodes the user's ID and role. For all the protected endpoints of the API, there is a security middleware that checks the token's signature and validity. Also, a different role-authorization middleware confirms whether the user's role is allowed to access the requested resource.
+
+\subsection{SOS Management API}
+
+The SOS management module exposes the following key API endpoints:
+
+\begin{table}[H]
+\caption{SOS Management API Endpoints}
+\label{tab:sosapi}
+\centering
+\begin{tabular}{|l|l|p{8cm}|}
+\hline
+\textbf{Method} & \textbf{Endpoint} & \textbf{Description} \\
+\hline
+POST & /api/sos              & Create a new SOS alert. Triggers donor query and Socket.io broadcast. \\
+\hline
+POST & /api/sos/:id/accept   & Donor accepts SOS. Updates status to ACCEPTED, locks further responses. \\
+\hline
+POST & /api/sos/:id/resolve  & Marks SOS as RESOLVED. Triggers donation history entry and badge award. \\
+\hline
+GET  & /api/sos/active       & Returns all currently active SOS alerts (Admin view). \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Donor Matching Engine}
+
+Once an SOS request is activated, the donor matching algorithm operates in the background without waiting. It retrieves the DonorProfile data from MongoDB, selecting the potential donors with the matching characteristics out of blood type (either exact match or universal donor), availability status that should be Available, and eligible recovery period (last donation date must be over 90 days).After that, the list of qualified donors is contacted using Socket.io, where the SOS alerts are directly pushed to their live connections. The way of targeting by this method leads to effective delivery of the notifications, minimizing unnecessary broadcasts, and at the same time, it improves the whole system's responsiveness and scalability.
+
+\subsection{Race Condition Prevention}
+
+One of the main challenges in the SOS system is to prevent multiple donors from accepting the same alert at the same time. The issue is addressed by a single atomic MongoDB \texttt{findOneAndUpdate} command that changes the SOS status to ACCEPTED and sets \texttt{acceptedBy} only if the status is PENDING at that very time. The Socket.io layer then broadcasts a \texttt{status-update} event to all connected donors that turns off the accept option immediately and maintains the real-time consistency.
+
+\section{AI Service Implementation (Python / Flask)}
+
+\subsection{Hemoglobin Prediction Model (XGBoost Regressor)}
+
+The hemoglobin estimation model is developed using extensive anonymized clinical records that mainly have CBC parameters. The required feature vector comprises eight factors: patient age gender Red Blood Cell (RBC) count, Packed Cell Volume (PCV), Mean Corpuscular Volume (MCV), Mean Corpuscular Hemoglobin (MCH), Mean Corpuscular Hemoglobin Concentration (MCHC), and Red Cell Distribution Width (RDW).
+
+XGBoost Regressor is picked as it gives excellent results with structured medical data, can handle missing data well, and has inbuilt regularization (L1 and L2) that helps in reducing overfitting, especially in small clinical datasets. Grid search with cross-validation is used for hyperparameter tuning, focusing on minimizing Root Mean Squared Error (RMSE).
+
+Using Python's pickle module, the trained model is stored as a binary file and loaded when Flask starts. The /predict/hb API receives CBC features in JSON format and sends back the predicted hemoglobin values. Besides, the backend calculates the Hemoglobin Decline Rate ($\Delta$Hb/$\Delta$t) based on the patient's historical data so that the dashboard can predict when the user's level might become critically low ($< 7$ g/dL).
+
+
+\subsection{Anemia Classification Model (XGBoost Classifier)}
+
+The anemia classification machine makes use of a multi-class XGBoost classifier to assign blood samples to one of the six classes, namely: No Anemia Microcytic Normocytic Macrocytic Iron Deficiency, and Thalassemia-Associated Anemia, based on their CBC features.
+The model produces a probability distribution over all classes, and the class with the maximum probability (argmax) is taken as the prediction, while the corresponding confidence scores are shown on the patient dashboard.
+
+\subsection{Conversational AI Assistant}
+
+The AI assistant uses the OpenAI GPT-3.5 API and works based on a system prompt that clearly sets its character as a good and understanding Thalassemia care partner. The prompt incorporates thalassemia care diet transfusion timings, and usage rules of the platform.
+Besides that, it can also detect very serious symptoms (for example, extreme tiredness or faintness) and pre-emptively give proper advice, like suggesting the person to quickly use the SOS system.
+
+\section{Real-Time Engine Implementation (Socket.io)}
+
+A Socket.io server is integrated into the Node.js/Express backend, where each user registers with a unique user ID and role. This enables efficient mapping between users and their active socket connections, allowing precise and targeted communication.
+
+Upon receiving an SOS trigger, the backend performs donor matching and emits a \texttt{NEW\_SOS\_ALERT} event only to the relevant donor sockets instead of broadcasting globally. This approach reduces noise, enhances privacy, and improves system scalability.
+
+\section{Application UI Overview}
+
+% \noindent\textit{NOTE FOR STUDENT: This section is critical and requires you to add actual
+% screenshots from your running application. Please add screenshots for the following views:}
+
+\begin{itemize}
+\setlength{\itemsep}{1cm}
+\vspace{0.5cm}
+\item \textit{Landing Page / Home Screen}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.8\linewidth]{landing.png}
+\vspace{0.5cm}
+\captionof{figure}{Landing Page showcasing platform introduction and key features}
+\vspace{0.7cm}
+\end{center}
+
+\item \textit{Emergency SOS Interface}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{sos_input.png}
+\vspace{0.5cm}
+\captionof{figure}{Emergency SOS input interface with blood group and location detection}
+\vspace{1cm}
+\end{center}
+
+\item \textit{SOS Success Confirmation}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.9\linewidth]{sos_success.png}
+\vspace{0.5cm}
+\captionof{figure}{Successful SOS alert confirmation with notified donors and status}
+\end{center}
+
+\item \textit{Patient Dashboard with Health Analytics}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=1\linewidth]{dashboard.png}
+\vspace{0.5cm}
+\captionof{figure}{Patient dashboard displaying transfusion data, donor matches, and analytics}
+\end{center}
+
+\item \textit{ML Prediction Dashboard}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.85\linewidth]{ml_dashboard.png}
+\vspace{0.5cm}
+\captionof{figure}{AI-based transfusion prediction with health risk analysis and trends}
+\end{center}
+
+\item \textit{Find Donors (Map Interface)}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=1\linewidth]{find_donors.png}
+\vspace{0.5cm}
+\captionof{figure}{Map-based interface for locating nearby blood donors}
+\end{center}
+
+\item \textit{AI Health Assistant Chat}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.95\linewidth]{ai_chat.png}
+\vspace{0.5cm}
+\captionof{figure}{AI assistant providing medical guidance and transfusion recommendations}
+\end{center}
+
+\item \textit{Donor SOS Alerts Dashboard}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=1\linewidth]{donor_sos.png}
+\vspace{0.5cm}
+\captionof{figure}{Donor interface displaying incoming SOS alerts and response actions}
+\end{center}
+
+\item \textit{Achievements and Gamification Page}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=1\linewidth]{badges.png}
+\vspace{0.5cm}
+\captionof{figure}{Donor achievements and badges based on contribution and impact}
+% \vspace{1cm}
+\end{center}
+
+
+\item \textit{Admin Dashboard Overview}
+\vspace{0.5cm}
+\begin{center}
+\includegraphics[width=0.95\linewidth]{admin.png}
+\vspace{0.5cm}
+\captionof{figure}{Admin panel for managing users, monitoring system activity, and logs}
+\end{center}
+
+\end{itemize}
+
+
+%------------------------------------------------------------
+% CHAPTER 5: RESULTS AND OUTCOMES
+%------------------------------------------------------------
+\chapter{Results and Outcomes}
+
+\section{Overview}
+
+This chapter presents a structured examination of ThalAI Connect from three main perspectives: the performance of the instant SOS system, the accuracy of the machine learning models in their forecasts, and the overall user-friendliness of the platform as revealed by testing and feedback.
+
+\section{Real-Time SOS System Performance}
+
+The real-time SOS engine was tested for latency (time from a patient pressing an SOS button to the first donor receiving the notification), reliability (if all donors meeting the criteria were notified successfully), and race condition integrity (checking if the first-accept-wins lock functioned correctly when multiple users tried to use it at the same time).
+
+\begin{itemize}
+    \item \textbf{SOS Notification Latency}: On average, the latency in an ideal local network when sending a SOS trigger and notifying a donor receiver via Socket. io was measured at less than 300 milliseconds, which guarantees almost instant user experience.
+    \item \textbf{Donor Matching Accuracy}: During the testing, the matching engine was always able to select donors based on their blood group and availability with absolute accuracy (100\%), and no false positives were detected.
+    \item \textbf{Race Condition Prevention}: Multiple accept requests (simulated in several browser sessions) were processed correctly: only the initial request changed the SOS status to ACCEPTED, while the rest returned proper error messages.
+\end{itemize}
+
+\section{Machine Learning Model Performance}
+
+\subsection{Hemoglobin Regression Model}
+
+\begin{table}[H]
+\caption{Hemoglobin Regression Model Performance}
+\label{tab:hb_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Training Set} & \textbf{Validation Set} \\
+\midrule
+RMSE (Root Mean Squared Error) & 0.4629 & 0.9390 \\
+MAE (Mean Absolute Error)      & 0.0509 & 0.2466 \\
+$R^2$ Score                    & 0.9874 & 0.8453 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% \noindent\textit{NOTE FOR STUDENT: Replace the placeholder values above with actual model
+% evaluation metrics from your training run.}
+
+\subsection{Anemia Classification Model}
+
+\begin{table}[H]
+\caption{Anemia Classification Model Performance}
+\label{tab:anemia_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Training Set} & \textbf{Validation Set} \\
+\midrule
+Overall Accuracy        & 1.0000 & 0.9883 \\
+Macro F1-Score          & 1.0000 & 0.9732 \\
+Precision (Macro Avg)   & 1.0000 & 0.9583 \\
+Recall (Macro Avg)      & 1.0000 & 0.9929 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System Testing}
+
+The platform was subjected to three levels of testing:
+
+\begin{itemize}
+    \item \textbf{Unit Testing}: We used Jest to test individual API endpoints related to user authentication, SOS generation, and donor identification. Along with standard scenarios, we ensured correct handling of edge cases such as invalid tokens, mismatched blood groups, and SOS requests that had already been accepted.
+    \item \textbf{Integration Testing}: We conducted end-to-end testing by simulating multiple browser sessions simultaneously, validating the complete workflow from client-side SOS activation to real-time notification of blood donation centers via Socket.io. This ensured seamless communication and proper system behavior across all integrated components.
+\end{itemize}
+
+%------------------------------------------------------------
+% CHAPTER 6: CONCLUSION AND FUTURE SCOPE
+%------------------------------------------------------------
+\chapter{Conclusion and Future Scope}
+
+\section{Conclusion}
+
+ThalAI Connect is the result of a thorough co-development software engineering initiative that leverages state-of-the-art full-stack development and artificial intelligence technologies to address the severe healthcare challenge of India.
+
+The platform presents very strong evidence that real-time WebSocket communication (Socket. io), predictive machine learning (XGBoost), large language model integration (OpenAI GPT-3.5), and a decoupled microservices architecture (Next. js, Node. js, Python/Flask, MongoDB) can be combined into a well-coordinated, scalable, and meaningful healthcare application.
+
+The key achievements of the project are:
+
+\begin{itemize}
+    \item A real-time SOS system that is capable of identifying a patient's emergency situation and locating suitable, available donors for them in less than 300 milliseconds.
+    \item A predictive health analytics component that project hemoglobin levels, classifies types of anemia using CBC parameters with the help of a predictive model, thus assisting in proactive patient management.
+    \item Conversational AI assistant which offers instant, contextual support to the patients while they are on platform.
+    \item Secure, role-based, multi-dashboard architecture which caters to patients, donors as well as administrators from one single integrated platform.
+\end{itemize}
+
+The project demonstrates the hypothesis that technology, if properly planned and applied, is capable of saving lives by linking the right people at the right time. ThalAI Connect is much more than a software; it is a digital rescue for a community which has been setting apart and relying on manual operations for a long time.
+
+\section{Limitations}
+
+The current implementation has several acknowledged limitations that define the scope of future
+work:
+
+\begin{itemize}
+    \item \textbf{Limited Dataset Generalization}: Machine learning models are first trained on benchmark datasets, but to achieve the best results in terms of real-world accuracy and reliability, they may have to be retrained on clinical data of the particular region (e.g. Indian population datasets).
+
+    \item \textbf{Manual Data Entry Dependency}: At the moment, the platform relies on manual entry of CBC parameters only, which may result in user errors and loss of effectiveness. The feature for automated data extraction from lab reports has not been rolled out yet.
+
+    \item \textbf{Absence of Offline Notification Channels}: As of now, there is no link between the system and external communication channels such as SMS or WhatsApp, which is why donors who are not actively logged in cannot be contacted by the system.
+
+    \item \textbf{Incomplete Geospatial Visualization}: Even though the system does proximity-based matching of donors in the database, it still lacks an administrator interface that displays real-time geospatial visualizations.
+\end{itemize}
+
+\section{Future Scope}
+
+The following enhancements are identified as high-priority directions for future development:
+
+\begin{enumerate}
+    \item \textbf{Automated CBC Report Digitization via OCR}: Integrate state-of-the-art OCR with computer vision tools such as Tesseract. js and Google Vision API to automatically extract structured components of the Complete Blood Count (CBC) from scanned/picture lab reports. This approach will eliminate the need for manual data entry, significantly reduce human errors, and make the overall user experience more enjoyable.
+
+    \item \textbf{Omnichannel Notification System (WhatsApp/SMS Integration)}: Implement a robust real-time notification system with the assistance of Twilio APIs that can send SOS alert messages to users via WhatsApp and SMS channels. It will definitely be a medium of communication for users, giving them a chance to reach out donors effectively and take prompt actions even if they are not on the platform.
+
+    \vspace{0.5cm}
+    \item \textbf{Real-Time Geospatial Intelligence Dashboard}: Launch a dynamic administrative control panel using geolocation capabilities to locate blood donors who are spread across regions. It will display along with visual tools the live locations of donors, ongoing SOS requests, and nearby blood banks bringing operational processes a step closer to time decision-making and thus makes the execution of these plans more effective besides facilitating quicker decision-making.
+
+    \item \textbf{Enhanced Predictive Modeling with Clinical Biomarkers}: Enhance current monthly trends of Hb level prediction model with emerging of feature of clinical blood indices viz serum ferritin, total iron binding capacity, and other parameters that could be further explored to facilitate long term Hb level prediction.
+
+    \item \textbf{Federated Learning for Privacy-Preserving AI}:With federated learning methods different hospitals are able to collaborate on training a common model while patient data stays at their respective locations. Along with ensuring data privacy this method also improves the overall model performance.
+
+    \item \textbf{Cross-Platform Mobile Application Development}: In order to comply with the data protection laws, federated learning frameworks are one option where the training can be done on the device of each user thus the data never leaves their device, as opposed to centralized learning.
+\end{enumerate}
+
+%------------------------------------------------------------
+% BIBLIOGRAPHY
+%------------------------------------------------------------
+\newpage
+\addcontentsline{toc}{chapter}{References}
+\begin{thebibliography}{00}
+
+\bibitem{chen2016}
+T. Chen and C. Guestrin,
+``XGBoost: A Scalable Tree Boosting System,''
+in \textit{Proc.\ 22nd ACM SIGKDD International Conference on Knowledge Discovery and
+Data Mining}, 2016, pp.\ 785--794.
+
+\bibitem{eraktkosh}
+National Blood Transfusion Council, Government of India,
+\textit{e-RaktKosh: National Web-Based Blood Bank Management System}.
+[Online]. Available: \url{https://eraktkosh.in}
+
+\bibitem{socketio}
+Socket.io,
+``Introduction to Socket.IO,''
+\textit{Socket.io Documentation}, 2024.
+[Online]. Available: \url{https://socket.io/docs/v4/}
+
+\bibitem{nextjs}
+Vercel Inc.,
+\textit{Next.js 15 Documentation}, 2024.
+[Online]. Available: \url{https://nextjs.org/docs}
+
+\bibitem{openai}
+OpenAI,
+\textit{GPT-3.5 Turbo API Documentation}, 2023.
+[Online]. Available: \url{https://platform.openai.com/docs/}
+
+\bibitem{mongodb}
+MongoDB, Inc.,
+\textit{MongoDB Documentation}, 2024.
+[Online]. Available: \url{https://www.mongodb.com/docs/}
+
+\bibitem{tif2023}
+Thalassemia International Federation,
+\textit{Guidelines for the Management of Transfusion Dependent Thalassaemia (TDT)},
+3rd ed., 2023.
+
+\bibitem{scikit}
+F. Pedregosa et al.,
+``Scikit-learn: Machine Learning in Python,''
+\textit{Journal of Machine Learning Research}, vol.\ 12, pp.\ 2825--2830, 2011.
+
+\bibitem{lewis2020}
+P. Lewis et al.,
+``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,''
+in \textit{Advances in Neural Information Processing Systems}, vol.\ 33, 2020.
+
+\bibitem{bloodwarriors}
+Blood Warriors Foundation,
+\textit{Blood Bridge Initiative}, 2024.
+[Online]. Available: \url{https://bloodwarriors.in}
+
+\end{thebibliography}
+
+\end{document}

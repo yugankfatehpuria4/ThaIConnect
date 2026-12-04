@@ -22,11 +22,17 @@ export default function NotificationBridge() {
       addNotification(`Urgent: ${data?.bloodGroup || 'blood'} needed${data?.hospital ? ` at ${data.hospital}` : ''}`);
     };
 
+    const onDonationRecorded = (data: { hospital?: string }) => {
+      addNotification(`Your donation${data?.hospital ? ` at ${data.hospital}` : ''} was confirmed. Thank you!`);
+    };
+
     socket.on(SOCKET_EVENTS.SOS_ACCEPTED, onAccepted);
     socket.on(SOCKET_EVENTS.SOS_ALERT, onAlert);
+    socket.on(SOCKET_EVENTS.DONATION_RECORDED, onDonationRecorded);
     return () => {
       socket.off(SOCKET_EVENTS.SOS_ACCEPTED, onAccepted);
       socket.off(SOCKET_EVENTS.SOS_ALERT, onAlert);
+      socket.off(SOCKET_EVENTS.DONATION_RECORDED, onDonationRecorded);
     };
   }, [socket, addNotification]);
 

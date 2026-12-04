@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { DeviceSetupNotices } from '@/components/DeviceSetupNotices';
 import { SosCard } from '@/components/SosCard';
-import { BloodBadge, Card, Notice, Pill, Screen, Segmented, Stat } from '@/components/ui';
+import { HeroHeader, Card, Notice, Pill, Screen, Segmented, Stat } from '@/components/ui';
 import { api, errorMessage, type Availability, type DonorDashboard } from '@/lib/api';
 import { firstName } from '@/lib/format';
 import { colors, space, type } from '@/lib/theme';
@@ -67,13 +67,12 @@ export default function HomeScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <View style={styles.header}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={type.caption}>{live ? '● Live' : '○ Connecting…'}</Text>
-          <Text style={type.title}>Hi, {user ? firstName(user.name) : 'donor'}</Text>
-        </View>
-        <BloodBadge group={user?.bloodGroup} size="lg" />
-      </View>
+      <HeroHeader
+        name={user ? firstName(user.name) : 'donor'}
+        live={live}
+        subtitle="Thank you for being ready to donate."
+        bloodGroup={user?.bloodGroup}
+      />
 
       <DeviceSetupNotices />
 
@@ -122,7 +121,6 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   stats: { flexDirection: 'row', gap: space.md },
   link: { fontSize: 14, fontWeight: '700', color: colors.brand },

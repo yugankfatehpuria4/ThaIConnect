@@ -7,9 +7,10 @@ import type { BloodGroup } from '@/lib/theme';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 type PushStatus = PushSetupResult['status'] | 'unknown';
-type LocationStatus = 'shared' | 'denied' | 'error' | 'unknown';
+type LocationStatus = 'shared' | 'denied' | 'off' | 'error' | 'unknown';
 
-type RegisterInput = { name: string; email: string; phone?: string; password: string; bloodGroup: BloodGroup };
+export type AppRole = 'donor' | 'patient';
+type RegisterInput = { name: string; email: string; phone?: string; password: string; bloodGroup: BloodGroup; role: AppRole };
 type ProfilePatch = { bloodGroup?: BloodGroup; avail?: Availability; phone?: string };
 
 type AuthContextValue = {
@@ -28,8 +29,8 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const DONOR_ONLY =
-  'This app is for blood donors. Patients and admins can use the ThaiConnect web dashboard.';
+// The app is for donors and patients; admins use the web dashboard.
+const NOT_FOR_ADMINS = 'Admin accounts use the ThaiConnect web dashboard.';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
@@ -46,12 +47,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut');
   }, []);
 
-  // Registers the device and shares location. `prompt` is true right after an
-  // explicit sign-in (the donor expects the permission dialogs then), false on
+  // Shares location (both roles: donors are matched by it, a patient's SOS uses
+  // it) and, for donors, registers for SOS push alerts. `prompt` is true right
+  // after an explicit sign-in (permission dialogs are expected then), false on
   // silent session restore so reopening the app never nags.
-  const setUpDevice = useCallback(async (prompt: boolean) => {
-    const [push, location] = await Promise.all([registerForPush({ prompt }), shareLocation({ prompt, force: true })]);
-    setPushStatus(push.status);
+  const setUpDevice = useCallback(async (prompt: boolean, role: User['role']) => {
+    const [push, location] = await Promise.all([
+      role === 'donor' ? registerForPush({ prompt }) : Promise.resolve(null),
+      shareLocation({ prompt, force: true }),
+    ]);
+    if (push) setPushStatus(push.status);
     setLocationStatus(location.status);
     if (location.status === 'shared') setUser((u) => (u ? { ...u, hasLocation: true } : u));
   }, []);
@@ -59,14 +64,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const startSession = useCallback(async (token: string, prompt: boolean) => {
     setAuthToken(token);
     const { user: me } = await api<{ user: User }>('/auth/me');
-    if (me.role !== 'donor') {
+    if (me.role === 'admin') {
       await clearSession();
-      throw new ApiError(DONOR_ONLY, 403);
+      throw new ApiError(NOT_FOR_ADMINS, 403);
     }
     await sessionStore.set(token);
     setUser(me);
     setStatus('signedIn');
-    void setUpDevice(prompt);
+    void setUpDevice(prompt, me.role);
   }, [clearSession, setUpDevice]);
 
   // Restore a saved session on launch.
@@ -95,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
       body: { email: email.trim(), password },
     });
-    if (res.user.role !== 'donor') throw new ApiError(DONOR_ONLY, 403);
+    if (res.user.role === 'admin') throw new ApiError(NOT_FOR_ADMINS, 403);
     if (!res.token) throw new ApiError('The server did not return a mobile session. Update the backend.', 500);
     await startSession(res.token, true);
   }, [startSession]);
@@ -103,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const register = useCallback(async (input: RegisterInput) => {
     const res = await api<{ token?: string }>('/auth/register', {
       method: 'POST',
-      body: { ...input, email: input.email.trim(), phone: input.phone?.trim() || undefined, role: 'donor' },
+      body: { ...input, email: input.email.trim(), phone: input.phone?.trim() || undefined },
     });
     if (!res.token) throw new ApiError('The server did not return a mobile session. Update the backend.', 500);
     await startSession(res.token, true);
@@ -111,6 +116,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await unregisterPush();
+    // End the session on the server too, so the stored token stops working
+    // even if it was copied. Signing out locally still happens if this fails.
+    await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
     await clearSession();
   }, [clearSession]);
 

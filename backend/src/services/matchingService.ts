@@ -1,6 +1,6 @@
-import { isCompatible } from '../utils/bloodCompatibility';
+import { isCompatible } from '@thalai/shared';
 import { calculateDistance } from '../utils/haversine';
-import { calculateScore } from '../utils/scoring';
+import { scoreDonor } from './scoring';
 import { DonorProfile, MatchResult, PatientInput } from '../types/matching';
 
 function buildExplanation(distanceKm: number, donor: DonorProfile): string[] {
@@ -36,7 +36,7 @@ export function matchDonors(patient: PatientInput, donors: DonorProfile[]): Matc
 
     if (distance > 50) continue;
 
-    const { score, breakdown } = calculateScore(donor, distance);
+    const { score, breakdown } = scoreDonor(donor, distance);
 
     results.push({
       donor,
