@@ -1,6 +1,6 @@
-import * as Notifications from 'expo-notifications';
 import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
+import { Notifications } from '@/lib/notifications';
 import { ACCEPT_ACTION, DECLINE_ACTION, isSosData } from '@/lib/push';
 import { useAlerts } from './alerts';
 import { useAuth } from './auth';
@@ -11,17 +11,19 @@ import { useAuth } from './auth';
 //   Decline   → decline without opening the app (if the OS runs our JS)
 // useLastNotificationResponse covers both a cold start from the notification
 // and taps while the app is running. A tap that arrives before sign-in is kept
-// until the session is ready.
+// until the session is ready. In Expo Go (no push) there are no taps to handle.
+const useLastNotificationResponse = Notifications?.useLastNotificationResponse ?? (() => null);
+
 export function useSosNotificationRouting() {
   const { status } = useAuth();
   const { respond } = useAlerts();
   const router = useRouter();
   const navReady = !!useRootNavigationState()?.key;
-  const lastResponse = Notifications.useLastNotificationResponse();
+  const lastResponse = useLastNotificationResponse();
   const handled = useRef(new Set<string>());
 
   useEffect(() => {
-    if (!lastResponse || status !== 'signedIn' || !navReady) return;
+    if (!Notifications || !lastResponse || status !== 'signedIn' || !navReady) return;
 
     const { notification, actionIdentifier } = lastResponse;
     const key = `${notification.request.identifier}:${actionIdentifier}`;

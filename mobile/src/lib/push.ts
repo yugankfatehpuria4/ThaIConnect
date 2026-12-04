@@ -1,10 +1,8 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
-import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from './api';
 import { EAS_PROJECT_ID } from './config';
+import { IN_EXPO_GO, Notifications } from './notifications';
 import { pushTokenStore } from './storage';
 
 // Must match channelId / categoryId sent by backend/src/services/push.ts.
@@ -19,16 +17,10 @@ export function isSosData(data: unknown): data is SosNotificationData {
   return !!data && typeof data === 'object' && (data as any).type === 'sos' && typeof (data as any).sosId === 'string';
 }
 
-// Expo Go (the store app used for testing) can't receive remote push, and on
-// Android setting up notification channels there fails. Push works in a
-// development or store build of this app; Expo Go still gets live alerts.
-const IN_EXPO_GO = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-const PUSH_POSSIBLE = Platform.OS !== 'web' && !IN_EXPO_GO;
-
 // Show SOS banners even while the app is open — an emergency should never be
 // silent just because the donor happens to be on another tab. Phones only:
 // Expo push doesn't exist in a web browser.
-if (PUSH_POSSIBLE) {
+if (Notifications) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -44,18 +36,18 @@ let configured = false;
 // Android channel (importance, sound, vibration) and the Accept / Decline
 // buttons shown on the notification. Idempotent; call once at startup.
 export async function configureNotifications(): Promise<void> {
-  if (configured || !PUSH_POSSIBLE) return;
+  if (configured || !Notifications) return;
   configured = true;
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(SOS_CHANNEL, {
         name: 'Emergency SOS',
         description: 'Urgent blood requests from patients near you',
-        importance: AndroidImportance.MAX,
+        importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 400, 200, 400, 200, 400],
         lightColor: '#C8102E',
         sound: 'default',
-        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       });
     }
 
@@ -83,7 +75,7 @@ export async function registerForPush({ prompt }: { prompt: boolean }): Promise<
   // A simulator or a web browser can't get an Expo push token; the app shows
   // "Push needs a real phone". Live alerts still arrive while the app is open.
   if (!Device.isDevice || Platform.OS === 'web') return { status: 'simulator' };
-  if (IN_EXPO_GO) return { status: 'expo-go' };
+  if (IN_EXPO_GO || !Notifications) return { status: 'expo-go' };
   if (!EAS_PROJECT_ID) return { status: 'no-project' };
 
   try {
