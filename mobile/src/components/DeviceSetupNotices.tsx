@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { space } from '@/lib/theme';
 import { useAuth } from '@/state/auth';
 import { Notice } from './ui';
@@ -28,8 +28,8 @@ export function DeviceSetupNotices() {
         key="blood"
         tone="brand"
         title="Add your blood group"
-        body="Without it you can't be matched to any SOS."
-        action={{ label: 'Set blood group', onPress: () => router.push('/profile') }}
+        body={user.role === 'patient' ? "Without it we can't find compatible donors for you." : "Without it you can't be matched to any SOS."}
+        action={{ label: 'Set blood group', onPress: () => router.push(user.role === 'patient' ? '/patient/profile' : '/profile') }}
       />,
     );
   }
@@ -43,16 +43,6 @@ export function DeviceSetupNotices() {
         action={{ label: 'Turn on notifications', onPress: () => void run('push'), loading: busy === 'push' }}
       />,
     );
-  } else if (pushStatus === 'no-project') {
-    notices.push(
-      <Notice
-        key="push-config"
-        tone="neutral"
-        icon="construct"
-        title="Push not configured in this build"
-        body="Run `npx eas-cli init` in mobile/ to add the EAS project ID, then rebuild. Live alerts still work while the app is open."
-      />,
-    );
   } else if (pushStatus === 'simulator') {
     notices.push(
       <Notice
@@ -60,17 +50,34 @@ export function DeviceSetupNotices() {
         tone="neutral"
         icon="phone-portrait"
         title="Push needs a real phone"
-        body="Simulators can't receive remote notifications. Live alerts still work while the app is open."
+        body={
+          Platform.OS === 'web'
+            ? "You're using the app in a browser, which can't receive push notifications. Live alerts still work while this page is open."
+            : "Simulators can't receive remote notifications. Live alerts still work while the app is open."
+        }
       />,
     );
   }
 
-  if (locationStatus === 'denied' || locationStatus === 'error') {
+  if (locationStatus === 'off') {
+    notices.push(
+      <Notice
+        key="location"
+        title="Location is turned off on this phone"
+        body="Turn on Location in your phone's settings (quick settings panel), then tap Try again."
+        action={{ label: 'Try again', onPress: () => void run('location'), loading: busy === 'location' }}
+      />,
+    );
+  } else if (locationStatus === 'denied' || locationStatus === 'error') {
     notices.push(
       <Notice
         key="location"
         title="Location is off"
-        body="Patients are matched to donors within 15 km. Share your location so they can find you."
+        body={
+          user?.role === 'patient'
+            ? 'Your SOS and donor search use your location. Share it so donors near you are found.'
+            : 'Patients are matched to donors within 15 km. Share your location so they can find you.'
+        }
         action={{ label: 'Share location', onPress: () => void run('location'), loading: busy === 'location' }}
       />,
     );

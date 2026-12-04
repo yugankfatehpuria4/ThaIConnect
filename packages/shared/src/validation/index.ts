@@ -25,11 +25,19 @@ const optionalPhone = z.preprocess(
 // The backend validates every request with these. Apps can reuse them to show
 // form errors early, but the server check is the one that counts.
 
+// Applies to new passwords only (sign-up and password change); existing
+// accounts can still sign in with an older, weaker password.
+export const PasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be at most 128 characters')
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), 'Password must contain at least one letter and one number');
+
 export const RegisterSchema = z.object({
   name: z.string().min(2).max(100),
   email: z.string().email(),
   phone: optionalPhone,
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  password: PasswordSchema,
   role: z.enum(['patient', 'donor']), // nobody can sign up as admin
   bloodGroup: z.enum(BLOOD_GROUPS).optional(),
   age: z.preprocess(
@@ -45,11 +53,27 @@ export const LoginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof LoginSchema>;
 
+export const ChangePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required').max(128),
+    newPassword: PasswordSchema,
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    message: 'New password must be different from the current one',
+    path: ['newPassword'],
+  });
+export type ChangePasswordInput = z.infer<typeof ChangePasswordSchema>;
+
 // Reject impossible medical values instead of storing them.
 export const TimelineEntrySchema = z.object({
   hb: z.coerce.number().min(1).max(25), // g/dL
   units: z.coerce.number().int().min(1).max(10),
   hospital: z.string().trim().min(1).max(200),
+  // The day of the transfusion; defaults to today. Can't be in the future.
+  date: z
+    .string()
+    .optional()
+    .refine((s) => s === undefined || (!Number.isNaN(new Date(s).getTime()) && new Date(s).getTime() <= Date.now() + 24 * 60 * 60 * 1000), 'Enter a valid date that is not in the future'),
 });
 
 export const AppointmentInputSchema = z.object({

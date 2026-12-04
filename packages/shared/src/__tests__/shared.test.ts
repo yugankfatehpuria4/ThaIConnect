@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BLOOD_GROUPS, isBloodGroup, isRole } from '../types';
 import { isCompatible } from '../logic/bloodCompatibility';
-import { LoginSchema, ProfileUpdateSchema, RegisterSchema } from '../validation';
+import { ChangePasswordSchema, LoginSchema, PasswordSchema, ProfileUpdateSchema, RegisterSchema } from '../validation';
 import { ApiError, createApiClient } from '../api-client';
 
 test('O- is the universal red-cell donor and AB+ the universal recipient', () => {
@@ -141,4 +141,24 @@ test('SosPublicCreateSchema validates guest emergency submissions without login 
     lng: 75.8184,
   });
   assert.equal(missingName.success, false);
+});
+
+test('PasswordSchema needs 8-128 characters with a letter and a number', () => {
+  assert.equal(PasswordSchema.safeParse('abcdefg1').success, true);
+  assert.equal(PasswordSchema.safeParse('abc1').success, false); // too short
+  assert.equal(PasswordSchema.safeParse('abcdefgh').success, false); // no number
+  assert.equal(PasswordSchema.safeParse('12345678').success, false); // no letter
+  assert.equal(PasswordSchema.safeParse('a1'.repeat(65)).success, false); // 130 chars
+});
+
+test('ChangePasswordSchema rejects reusing the current password', () => {
+  assert.equal(ChangePasswordSchema.safeParse({ currentPassword: 'old', newPassword: 'newpass12' }).success, true);
+  assert.equal(ChangePasswordSchema.safeParse({ currentPassword: 'samepass1', newPassword: 'samepass1' }).success, false);
+  assert.equal(ChangePasswordSchema.safeParse({ currentPassword: '', newPassword: 'newpass12' }).success, false);
+});
+
+test('RegisterSchema applies the password policy', () => {
+  const base = { name: 'Test User', email: 't@test.local', role: 'donor' as const };
+  assert.equal(RegisterSchema.safeParse({ ...base, password: 'password' }).success, false);
+  assert.equal(RegisterSchema.safeParse({ ...base, password: 'password1' }).success, true);
 });

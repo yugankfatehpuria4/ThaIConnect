@@ -34,9 +34,9 @@ export default function LoginScreen() {
           <View style={styles.logo}>
             <Text style={styles.logoText}>T</Text>
           </View>
-          <Text style={type.title}>ThaiConnect Donor</Text>
+          <Text style={type.title}>ThaiConnect</Text>
           <Text style={[type.body, { color: colors.muted }]}>
-            Get emergency blood requests from thalassemia patients near you, and respond in one tap.
+            Patients find blood donors near them in an emergency. Donors get those requests and respond in one tap.
           </Text>
         </View>
 
@@ -68,7 +68,7 @@ export default function LoginScreen() {
         <Button title="Sign in" onPress={submit} loading={submitting} disabled={!canSubmit} />
 
         <View style={styles.footer}>
-          <Text style={type.body}>New donor? </Text>
+          <Text style={type.body}>New here? </Text>
           <Link href="/register" style={styles.link}>
             Create an account
           </Link>

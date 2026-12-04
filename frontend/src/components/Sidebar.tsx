@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useUserLocation } from '@/hooks/useUserLocation';
 import { Shield, Users, Calendar, MessageSquare, AlertCircle, Settings, Home, Activity, Trophy, BarChart3, LogOut } from 'lucide-react';
 
 type NavItem = {
@@ -61,7 +62,7 @@ const navConfig: NavConfigType = {
       { label: 'Main', items: [
         { id: 'overview', icon: <Home size={18} />, text: 'Dashboard', path: '/dashboard/patient' },
         { id: 'predictions', icon: <BarChart3 size={18} />, text: 'ML Predictions', path: '/dashboard/patient/predictions' },
-        { id: 'donors', icon: <Users size={18} />, text: 'Find Donors', path: '/dashboard/patient/find-donors', badge: '4' },
+        { id: 'donors', icon: <Users size={18} />, text: 'Find Donors', path: '/dashboard/patient/find-donors' },
         { id: 'schedule', icon: <Calendar size={18} />, text: 'My Schedule', path: '/dashboard/patient/schedule' },
       ]},
       { label: 'Support', items: [
@@ -78,7 +79,7 @@ const navConfig: NavConfigType = {
         { id: 'badges', icon: <Trophy size={18} />, text: 'Achievements', path: '/dashboard/donor/achievements' },
       ]},
       { label: 'Alerts', items: [
-        { id: 'sos', icon: <AlertCircle size={18} />, text: 'SOS Alerts', path: '/dashboard/donor/sos-alerts', badge: '1' },
+        { id: 'sos', icon: <AlertCircle size={18} />, text: 'SOS Alerts', path: '/dashboard/donor/sos-alerts' },
       ]}
     ]
   },
@@ -86,7 +87,7 @@ const navConfig: NavConfigType = {
     nav: [
       { label: 'Management', items: [
         { id: 'overview', icon: <Home size={18} />, text: 'Overview', path: '/dashboard/admin' },
-        { id: 'users', icon: <Users size={18} />, text: 'Users', path: '/dashboard/admin/users', badge: '18' },
+        { id: 'users', icon: <Users size={18} />, text: 'Users', path: '/dashboard/admin/users' },
         { id: 'sos-logs', icon: <AlertCircle size={18} />, text: 'SOS Logs', path: '/dashboard/admin/sos-logs' },
       ]},
       { label: 'System', items: [
@@ -118,47 +119,31 @@ export default function Sidebar({ role, mobileOpen = false, onCloseAction }: Sid
     return () => window.clearTimeout(timer);
   }, [role]);
 
+  // Badge on "Find Donors": available donors near the patient's real location
+  // (same search as the dashboard). No location → no badge, never a made-up place.
+  const { location: userLocation } = useUserLocation();
   useEffect(() => {
-    if (role !== 'patient') {
-      return;
-    }
-
-    const fetchNearbyDonorCount = (lat: number, lng: number) => {
-      fetch(`/api/donors/nearby?lat=${lat}&lng=${lng}&maxDistance=10000`, {
-        credentials: 'include',
+    if (role !== 'patient' || !userLocation) return;
+    fetch(`/api/donors/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&maxDistance=100000`, { credentials: 'include' })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!Array.isArray(data)) return;
+        const available = data.filter((entry: { status?: string }) => (entry.status || '').toLowerCase() === 'available');
+        setAvailableDonorBadge(String(available.length));
       })
-        .then((response) => response.json())
-        .then((data) => {
-          if (!Array.isArray(data)) {
-            return;
-          }
+      .catch(() => setAvailableDonorBadge(null));
+  }, [role, userLocation]);
 
-          const available = data.filter((entry: { status?: string; avail?: string }) => {
-            const status = (entry.status || entry.avail || '').toLowerCase();
-            return status === 'available';
-          }).length;
-
-          setAvailableDonorBadge(String(available));
-        })
-        .catch(() => {
-          setAvailableDonorBadge('0');
-        });
-    };
-
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          fetchNearbyDonorCount(position.coords.latitude, position.coords.longitude);
-        },
-        () => {
-          fetchNearbyDonorCount(28.6139, 77.2090);
-        },
-      );
-      return;
-    }
-
-    fetchNearbyDonorCount(28.6139, 77.2090);
-  }, [role]);
+  // Badge on a donor's "SOS Alerts": how many SOS requests are waiting for them.
+  // Re-counted when they move between pages (e.g. after answering one).
+  const [pendingSosBadge, setPendingSosBadge] = useState<string | null>(null);
+  useEffect(() => {
+    if (role !== 'donor') return;
+    fetch('/api/donor/sos-alerts', { credentials: 'include' })
+      .then((response) => response.json())
+      .then((data) => setPendingSosBadge(Array.isArray(data) && data.length > 0 ? String(data.length) : null))
+      .catch(() => setPendingSosBadge(null));
+  }, [role, pathname]);
 
   const handleLogout = async () => {
     // Clear the httpOnly session cookie server-side (JS can't touch it), then
@@ -201,10 +186,13 @@ export default function Sidebar({ role, mobileOpen = false, onCloseAction }: Sid
             <div className="text-[10px] text-gray-400 tracking-wider uppercase px-2 mb-1.5 mt-2">{section.label}</div>
             {section.items.map((item) => {
               const isActive = pathname === item.path;
+              // Badges show real counts only.
               const itemBadge =
-                role === 'patient' && item.id === 'donors' && availableDonorBadge !== null
+                role === 'patient' && item.id === 'donors'
                   ? availableDonorBadge
-                  : item.badge;
+                  : role === 'donor' && item.id === 'sos'
+                    ? pendingSosBadge
+                    : item.badge;
               return (
                 <button
                   key={item.id}

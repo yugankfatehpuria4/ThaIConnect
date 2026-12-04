@@ -44,6 +44,23 @@ export function Screen({
   );
 }
 
+// The red header at the top of both home screens: greeting, live status, a
+// one-line role hint and the user's blood group.
+export function HeroHeader({ name, live, subtitle, bloodGroup }: { name: string; live: boolean; subtitle: string; bloodGroup?: string }) {
+  return (
+    <View style={styles.hero}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={styles.heroCaption}>{live ? '● Live' : '○ Connecting…'}</Text>
+        <Text style={styles.heroTitle}>Hi, {name}</Text>
+        <Text style={styles.heroSub}>{subtitle}</Text>
+      </View>
+      <View style={styles.heroBadge}>
+        <Text style={styles.heroBadgeText}>{bloodGroup || '–'}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.card, style]}>{children}</View>;
 }
@@ -247,7 +264,31 @@ const styles = StyleSheet.create({
     gap: space.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    boxShadow: '0 1px 3px rgba(27, 27, 31, 0.06)',
   },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.sm,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.brand,
+    boxShadow: '0 6px 16px rgba(200, 16, 46, 0.25)',
+  },
+  heroCaption: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
+  heroTitle: { fontSize: 24, fontWeight: '700', color: '#FFFFFF' },
+  heroSub: { fontSize: 13, color: 'rgba(255,255,255,0.9)' },
+  heroBadge: {
+    minWidth: 56,
+    height: 56,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroBadgeText: { fontSize: 20, fontWeight: '800', color: colors.brand },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   button: {
     minHeight: 50,

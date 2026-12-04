@@ -4,6 +4,11 @@ import { Activity, Droplet, Star, Clock, Download, ChevronRight } from 'lucide-r
 import { useSocket } from '@/context/SocketContext';
 import { useToast } from '@/context/ToastContext';
 import { SOCKET_EVENTS } from '@thalai/shared';
+import dynamic from 'next/dynamic';
+import { useUserLocation } from '@/hooks/useUserLocation';
+
+// The map needs the browser, so it isn't rendered on the server.
+const MapComponent = dynamic(() => import('@/components/MapComponent'), { ssr: false });
 
 type DonationRecord = {
   date: string;
@@ -18,6 +23,7 @@ type DonationRecord = {
 export default function DonorDashboard() {
   const { socket } = useSocket();
   const { showToast } = useToast();
+  const { location: myLocation, status: locationStatus, retry: retryLocation, setManualLocation } = useUserLocation();
   // Everything below starts empty and is filled from the backend.
   const [sosList, setSosList] = useState<Array<Record<string, unknown>>>([]);
   const [dashboard, setDashboard] = useState<Record<string, unknown>>({
@@ -143,6 +149,17 @@ export default function DonorDashboard() {
         <StatCard icon={<Clock size={18} />} color="green" val={Number(dashboard.daysUntilEligible) || 0} label="Days until eligible" change={`Next: ${formatDate(nextDate)}`} changeColor="text-gray-500" />
         <StatCard icon={<Activity size={18} />} color="amber" val={String(dashboard.responseRate || '0%')} label="Response rate" change="Lifetime metrics" changeColor="text-gray-500" />
         <StatCard icon={<Star size={18} />} color="blue" val={Number(dashboard.impactPoints) || 0} label="Impact points" change="Gold tier track" changeColor="text-blue" />
+      </div>
+
+      {/* Patients find donors by location, so a donor must have one. */}
+      <div className="card">
+        <div className="flex justify-between items-center mb-3">
+          <h2 className="text-lg font-bold text-gray-800">Your location</h2>
+          <span className="text-xs text-gray-500">Patients near this spot can find you and send you SOS requests.</span>
+        </div>
+        <div className="h-64">
+          <MapComponent userLocation={myLocation} donors={[]} status={locationStatus} onRetry={retryLocation} onPickLocation={setManualLocation} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-5">

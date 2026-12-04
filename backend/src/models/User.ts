@@ -33,6 +33,9 @@ export interface IUser extends Document {
   avail?: 'Available' | 'Maybe' | 'Offline';
   transfusions?: ITransfusion[];
   pushTokens?: IPushToken[];
+  failedLoginAttempts?: number;
+  lockUntil?: Date | null;
+  passwordChangedAt?: Date;
 }
 
 const TransfusionSchema = new Schema(
@@ -82,6 +85,10 @@ const UserSchema: Schema = new Schema(
     transfusions: { type: [TransfusionSchema], default: [] },
     // select:false keeps device tokens out of every generic user query/response.
     pushTokens: { type: [PushTokenSchema], default: [], select: false },
+    // Account lockout: 5 wrong passwords in a row lock sign-in for 15 minutes.
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    lockUntil: { type: Date, default: null, select: false },
+    passwordChangedAt: { type: Date },
   },
   { timestamps: true }
 );

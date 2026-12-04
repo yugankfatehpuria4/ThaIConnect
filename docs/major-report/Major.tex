@@ -1,0 +1,1512 @@
+\documentclass[12pt,a4paper]{report}
+
+%=== PACKAGES ===
+\usepackage[a4paper, left=1.5in, right=1in, top=1in, bottom=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{placeins}
+\usepackage{parskip}
+\usepackage{times}
+\usepackage{listings}
+
+\graphicspath{{./}}
+
+% Draw a labelled box for any image file that is not added yet, instead of
+% stopping the build. Once every image exists this has no effect.
+\let\oldincludegraphics\includegraphics
+\renewcommand{\includegraphics}[2][]{%
+  \IfFileExists{#2}{\oldincludegraphics[#1]{#2}}{%
+    \fbox{\parbox[c][3cm][c]{0.85\linewidth}{\centering\footnotesize Image to add:\\[2pt]\texttt{\detokenize{#2}}}}}}
+
+% Mobile-app screenshot: shows the image if the file exists, otherwise a
+% phone-shaped frame with the file name to add.
+\newcommand{\phonescreen}[1]{%
+  \IfFileExists{#1}{\oldincludegraphics[width=\linewidth]{#1}}{%
+    \fbox{\parbox[c][1.8\linewidth][c]{0.88\linewidth}{\centering\footnotesize Mobile app screenshot\\[3pt]\texttt{\detokenize{#1}}}}}}
+
+%=== DIAGRAMS (TikZ) ===
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, shapes.multipart, calc}
+\definecolor{cweb}{HTML}{E8F0FE}
+\definecolor{cmob}{HTML}{FDE8EC}
+\definecolor{cback}{HTML}{E7F5EA}
+\definecolor{cai}{HTML}{FFF3DC}
+\definecolor{cdb}{HTML}{EFE9F8}
+\definecolor{cext}{HTML}{F1F1F1}
+\tikzset{
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=4pt, minimum height=0.9cm, fill=#1},
+  box/.default=white,
+  decision/.style={draw, diamond, aspect=2.2, align=center, inner sep=1pt, fill=white},
+  entity/.style={draw, rectangle split, rectangle split parts=2, rectangle split part fill={#1,white},
+                 rectangle split part align={center,left}, align=left, inner sep=3pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  darr/.style={{Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}, thick},
+  lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt},
+}
+
+%=== LINE SPACING ===
+\onehalfspacing
+
+%=== HEADER/FOOTER ===
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%=== CHAPTER TITLE FORMAT ===
+\titleformat{\chapter}[display]
+  {\normalfont\Large\bfseries\centering}
+  {Chapter \thechapter}
+  {10pt}
+  {\large}
+\titlespacing*{\chapter}{0pt}{30pt}{20pt}
+
+%=== HYPERREF SETUP ===
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=blue
+}
+
+%============================================================
+\begin{document}
+
+%=== ROMAN PAGE NUMBERING FOR FRONT MATTER ===
+\pagenumbering{roman}
+
+%------------------------------------------------------------
+% TITLE PAGE
+%------------------------------------------------------------
+\begin{titlepage}
+\begin{center}
+
+{\LARGE\bfseries ThalAI Connect}
+\vspace{0.4cm}
+
+{\large\bfseries AI-Powered Real-Time Blood Donation \& Patient Support Platform}\\[4pt]
+{\normalsize\bfseries Cross-Platform Web and Mobile Application}
+
+\vspace{0.6cm}
+{\large\itshape
+A major project submitted for partial fulfillment of the\\
+requirements for the award of the degree of}
+
+\vspace{0.6cm}
+{\Large\bfseries Bachelor of Technology}\\
+\vspace{0.5cm}
+{\Large\bfseries In}\\
+\vspace{0.5cm}
+{\Large\bfseries Computer Science and Engineering}
+\vspace{0.8cm}
+\\
+\includegraphics[width=3.5cm]{iiit_logo.png}
+\\
+\vspace{0.5cm}
+{\large\itshape Submitted by}
+
+\vspace{0.5cm}
+{\Large\bfseries Yugank Fatehpuria \hspace{4cm} Aryan Rana}\\[6pt]
+{\large Roll no : 12311058 \hspace{4cm} Roll no : 12311059}
+
+\vspace{1cm}
+{\large Under the supervision of}
+
+\vspace{0.5cm}
+{\Large\bfseries Dr.\ B. S. Bhati}\\[4pt]
+{\normalsize Assistant Professor}
+
+\vspace{1cm}
+
+{\large\bfseries INDIAN INSTITUTE OF INFORMATION TECHNOLOGY\\
+SONEPAT}
+
+\vspace{0.1cm}
+{\normalsize April 2027}
+
+\end{center}
+\end{titlepage}
+
+%------------------------------------------------------------
+% CERTIFICATE PAGE
+%------------------------------------------------------------
+\newpage
+\thispagestyle{plain}
+
+\begin{center}
+{\LARGE\bfseries Certificate}
+\end{center}
+
+\vspace{0.8cm}
+
+\noindent
+This is to certify that the major project entitled \textbf{``ThalAI Connect: AI-Powered Real-Time Blood
+Donation \& Patient Support Platform''} has been successfully carried out by \textbf{Yugank Fatehpuria and Aryan Rana}
+under my supervision and guidance.
+
+\vspace{0.6cm}
+
+\noindent
+The work presented in this project is original and has been submitted in partial fulfillment of the
+requirements for the award of the degree of \textbf{Bachelor of Technology (B.Tech) in Computer
+Science and Engineering}.
+
+\vspace{0.6cm}
+
+\noindent
+This work has not been presented, either in whole or in part, for the award of any other degree or
+diploma to this or any other institution.
+
+\vspace{2.5cm}
+
+\noindent\textbf{Date:} \underline{\hspace{4cm}}
+\hfill
+\begin{minipage}[t]{7cm}
+\raggedright
+(\textbf{Dr. B.S. Bhati})\\
+Supervisor\\
+Department of Computer Science and Engineering,\\
+Indian Institute of Information Technology,\\
+Sonepat-131201, Haryana, India
+\end{minipage}
+
+%------------------------------------------------------------
+% SELF DECLARATION
+%------------------------------------------------------------
+\newpage
+\chapter*{Self Declaration}
+\addcontentsline{toc}{chapter}{Self Declaration}
+
+We declare that the work presented in this major project, titled \textbf{``ThalAI Connect:
+AI-Powered Real-Time Blood Donation \& Patient Support Platform''}, is our own. We have followed
+proper ethical guidelines while preparing it and have acknowledged every source we used.
+
+This work has not been submitted before, in full or in part, for any degree or diploma at any
+institution.
+
+\vspace{2cm}
+
+\noindent\textbf{Date:} \underline{\hspace{4cm}}
+
+\vspace{1.5cm}
+
+\noindent
+(Yugank Fatehpuria and Aryan Rana)\\
+Roll No: 12311058, 12311059\\
+Department of Computer Science and Engineering\\
+Indian Institute of Information Technology, Sonepat-131201, Haryana, India
+
+%------------------------------------------------------------
+% ACKNOWLEDGEMENTS
+%------------------------------------------------------------
+\newpage
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+
+We would like to thank our supervisor, \textbf{Dr. B.S. Bhati}, who guided us through both halves of
+this project: the web platform we built for our minor project and the mobile app we added in this
+major project. His advice on full-stack development and artificial intelligence helped us at many
+points where we were stuck.
+
+We thank the Department of Computer Science and Engineering, IIIT Sonepat, for the resources and
+lab facilities we used throughout the year.
+
+The Blood Warriors organization deserves a special mention. Their public work on the problems
+thalassemia patients face in India is what first got us interested in this topic.
+
+Our classmates and friends sat through many brainstorming sessions with us and helped us test the
+app, and we are grateful for that.
+
+Finally, we thank our parents and families for their patience and support during our studies.
+
+\vspace{1cm}
+\noindent (Yugank Fatehpuria and Aryan Rana)\\
+Roll No: 12311058, 12311059\\
+Email: yugankfatehpuria12311058@iiitsonepat.ac.in,\\
+\phantom{Email: }aryanranabcs12311059@iiitsonepat.ac.in
+
+%------------------------------------------------------------
+% ABSTRACT
+%------------------------------------------------------------
+\newpage
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Thalassemia is one of the most common inherited blood disorders in India. A patient with
+thalassemia major needs a blood transfusion every two to four weeks, for life. Even so, finding a
+donor in time still mostly happens through phone calls, social media posts and WhatsApp groups, and
+patients have no easy way to keep track of their blood reports and transfusion dates.
+
+ThalAI Connect is a platform that connects patients, donors and administrators. A patient can raise
+an emergency SOS with one tap. The system then looks for available donors with a compatible blood
+group within 15~km (or 50~km if no one is that close), skips anyone who has donated in the last 90
+days, ranks the rest and alerts them straight away. Only the first donor who accepts is assigned,
+and the patient gets that donor's name and phone number immediately.
+
+Our minor project built this as a website. For the major project we added a mobile app for Android
+and iOS, written in React Native with Expo. The app and the Next.js~16 website use the same backend
+and the same type definitions. Donors whose app is closed are now reached by push notification,
+e-mail and SMS, and every delivery attempt is logged. GPS location, OpenStreetMap maps and road
+routes help a donor get to the patient. We also changed sign-in to use server-side sessions that can
+be revoked, added account lockout, and wrote tests that check the role rules on every API route.
+
+A Python/Flask service runs four XGBoost models on complete blood count (CBC) values: anemia
+detection, anemia type (test accuracy 0.988), hemoglobin estimation (test $R^2$ 0.937), and a
+thalassemia screen that tells patients when to get a confirmatory HPLC test (sensitivity 0.80,
+specificity 0.81). A chat assistant answers common questions about thalassemia and still works when
+no external language model is available. The backend has 151 automated tests, and we tested the
+mobile app on a real Android phone.
+
+\vspace{0.8cm}
+\noindent\textbf{Keywords:} Thalassemia, Blood Donation, Real-Time SOS, Mobile Application,
+React Native, Expo, Push Notifications, Geolocation, XGBoost, Next.js, Node.js, Socket.io,
+Machine Learning
+
+%------------------------------------------------------------
+% LIST OF ABBREVIATIONS
+%------------------------------------------------------------
+\newpage
+\chapter*{List of Abbreviations}
+\addcontentsline{toc}{chapter}{List of Abbreviations}
+
+\begingroup\singlespacing\renewcommand{\arraystretch}{0.9} % tighter rows so the list fits on one page
+\begin{tabular}{ll}
+\textbf{Abbreviation} & \textbf{Full Form} \\[6pt]
+AI         & Artificial Intelligence \\
+API        & Application Programming Interface \\
+APNs       & Apple Push Notification service \\
+CBC        & Complete Blood Count \\
+CDN        & Content Delivery Network \\
+CSS        & Cascading Style Sheets \\
+EDA        & Event-Driven Architecture \\
+FCM        & Firebase Cloud Messaging \\
+GPS        & Global Positioning System \\
+Hb         & Hemoglobin \\
+HPLC       & High-Performance Liquid Chromatography \\
+HTTP       & HyperText Transfer Protocol \\
+JSON       & JavaScript Object Notation \\
+JWT        & JSON Web Token \\
+LLM        & Large Language Model \\
+MAE        & Mean Absolute Error \\
+MCH        & Mean Corpuscular Hemoglobin \\
+MCHC       & Mean Corpuscular Hemoglobin Concentration \\
+MCV        & Mean Corpuscular Volume \\
+ML         & Machine Learning \\
+NoSQL      & Non-Relational Database (Not Only SQL) \\
+OSM        & OpenStreetMap \\
+OSRM       & Open Source Routing Machine \\
+PCV        & Packed Cell Volume \\
+RBC        & Red Blood Cell \\
+RDW        & Red Cell Distribution Width \\
+REST       & Representational State Transfer \\
+RMSE       & Root Mean Squared Error \\
+SDK        & Software Development Kit \\
+SMS        & Short Message Service \\
+SOS        & Emergency Alert / Save Our Souls \\
+SRI        & Subresource Integrity \\
+TLC        & Total Leukocyte Count \\
+UI         & User Interface \\
+XGBoost    & eXtreme Gradient Boosting \\
+\end{tabular}
+\endgroup
+
+%------------------------------------------------------------
+% TABLE OF CONTENTS
+%------------------------------------------------------------
+\newpage
+\tableofcontents
+
+\newpage
+\listoffigures
+\addcontentsline{toc}{chapter}{List of Figures}
+
+\listoftables
+\addcontentsline{toc}{chapter}{List of Tables}
+
+%============================================================
+% MAIN CONTENT --- ARABIC PAGE NUMBERING
+%============================================================
+\newpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+%------------------------------------------------------------
+% CHAPTER 1: PREAMBLE
+%------------------------------------------------------------
+
+\chapter{Preamble}
+
+\section{Introduction}
+
+Thalassemia is an inherited disorder in which the body makes too little hemoglobin. It is a serious
+problem in India, which has more children with thalassemia major than any other country. Between 1
+and 1.5 lakh patients live with the disease, and 10,000 to 15,000 more children are born with it
+every year~\cite{nhm2016}.
+
+These patients need a blood transfusion every two to four weeks for the rest of their lives to keep
+their hemoglobin at a safe level~\cite{tif2023}. They also need iron chelation therapy, regular
+check-ups with a specialist, and emotional support. In practice, getting all of this on time is hard,
+and the most urgent part, finding blood, is often the hardest.
+
+ThalAI Connect is our attempt to help with this. In our minor project we built it as a web platform
+with real-time alerts, machine-learning health predictions and a chat assistant. In this major
+project we added a mobile app for Android and iOS. The app and the website share one backend, so a
+patient or donor can use whichever device they have with them.
+
+\section{Problem Statement}
+
+From what we read and from talking to people around patients, we found these main problems with how
+blood donation for thalassemia patients works today:
+
+\begin{itemize}
+    \item \textbf{No quick way to find a donor}: When a patient urgently needs blood, the family usually posts on social media or WhatsApp groups, or calls people they know. There is no system that matches the patient with a suitable donor they have never met.
+    \item \textbf{Problems are noticed too late}: Many patients go for a transfusion only after they feel very weak or breathless. There is no simple tool that reads their blood report and warns them before their hemoglobin drops too low.
+    \item \textbf{Everyone works separately}: Patients, donors, hospitals and support groups do not share one place where a request can be raised, answered and tracked.
+    \item \textbf{Donors drop out}: Donors rarely hear what happened after they gave blood. Without that, many do not come back, and the donor pool shrinks.
+    \item \textbf{Cost and distance}: Families with low income often have no financial help or no treatment centre nearby.
+    \item \textbf{A website alone is not enough}: A web dashboard only reaches a donor who has it open. In an emergency the right donor is probably away from a computer, so the alert has to reach their phone even when the app is closed, along with the patient's location and a route.
+\end{itemize}
+
+\section{Motivation}
+
+The idea came from the day-to-day struggles of thalassemia patients and their families. The Blood
+Warriors organization and its Blood Bridge initiative have shared many cases where a patient did not
+get blood in time. Donors were available; there was just no fast way to reach the right one at the
+right moment~\cite{bloodwarriors}.
+
+We use apps every day that find a nearby cab or deliver food within minutes. We felt the same kind of
+technology, live connections, location and simple prediction models, could be used to find a blood
+donor quickly.
+
+The minor project showed that this works on the web. But patients and donors spend far more time on
+their phones than on a computer, and a web page cannot alert a donor whose browser is closed. That
+is why, for the major project, we moved the platform to mobile, where push notifications, GPS and
+maps make the SOS system faster and more reliable.
+
+\section{Project Objectives}
+
+Our goal was to design, build and test a web and mobile platform that tackles the problems above.
+Objectives 1 to 6 come from the minor project and have been improved; objectives 7 to 11 are new in
+the major project.
+
+\begin{enumerate}
+    \item \textbf{Real-time SOS}: Let a patient raise an emergency blood request with one tap and alert every compatible donor who is online, using WebSockets (Socket.io).
+    \item \textbf{Donor matching}: Alert only donors who have a compatible blood group, are available, and have not donated in the last 90 days, and rank them by distance, availability, time since last donation and past response.
+    \item \textbf{Health predictions with machine learning}: Train XGBoost models that take complete blood count (CBC) values and detect anemia, classify its type, estimate hemoglobin and screen for thalassemia, to support the patient and doctor.
+    \item \textbf{Chat assistant}: Provide a chatbot that answers questions about diet, transfusions, chelation and using the platform, and that keeps working when no external AI service is available.
+    \item \textbf{Separate dashboards for each role}: Give patients, donors and administrators their own dashboards and access rules.
+    \item \textbf{Keeping donors involved}: Reward repeat donors with impact points, badges and a leaderboard.
+    \item \textbf{Mobile app} \emph{(new)}: Build an Android and iOS app with React Native and Expo that shares the backend and type definitions with the website.
+    \item \textbf{Reaching offline donors} \emph{(new)}: Reach donors whose app is closed by push notification, e-mail and SMS, log every attempt, and escalate or close requests that nobody answers.
+    \item \textbf{Location, maps and routes} \emph{(new)}: Use GPS (with fallbacks) to find nearby donors, show patients and donors on an OpenStreetMap map, and draw the route between them.
+    \item \textbf{Secure sign-in} \emph{(new)}: Use server-side sessions that can be revoked, lock accounts after repeated failed logins, rate-limit sensitive endpoints, and test the role rules of every API route.
+    \item \textbf{SOS without an account} \emph{(new)}: Let anyone raise an SOS from the public page without registering first.
+\end{enumerate}
+
+%------------------------------------------------------------
+% CHAPTER 2: LITERATURE REVIEW
+%------------------------------------------------------------
+\chapter{Literature Review}
+
+\section{Background}
+
+Many platforms and programmes have tried to make blood donation easier. Before designing our system
+we looked at what they offer and where they fall short.
+
+\section{Existing Blood Donation Platforms}
+
+e-RaktKosh, run by the National Blood Transfusion Council of India, is a national list of blood banks.
+Users can find blood banks and check their stock, but it does not handle emergencies in real time,
+does not connect donors and patients directly, and has no health features.
+
+The Blood Warriors' Blood Bridge initiative connects donors and patients through WhatsApp groups and
+volunteers. It works well within its community, but matching is done by hand, there are no automatic
+alerts, and patient health is not tracked.
+
+General platforms such as iDonate and Donate Blood India let donors register and be searched. They
+have no emergency SOS, no health predictions and no separate workflows for different roles.
+
+\section{Real-Time Web Technologies}
+
+A WebSocket keeps a connection open between the browser (or app) and the server, so the server can
+push a message the moment something happens. Socket.io is a popular library built on WebSockets. It
+handles reconnection and falls back to other methods when a WebSocket cannot be opened, which makes
+it a good fit for an SOS system where delay matters.
+
+Our SOS engine follows an event-driven design: parts of the system react to events (``SOS raised'',
+``donor accepted'') instead of calling each other directly. One SOS event can then be sent to several
+donors at once, and new listeners can be added without changing the code that raises the event.
+
+\section{Machine Learning in Healthcare}
+
+XGBoost~\cite{chen2016} is a gradient-boosted decision tree method that often performs very well on
+tabular data such as blood test results. It copes with missing values, uses regularization to limit
+overfitting, and shows which features matter most. Earlier studies that predicted hemoglobin from
+CBC values found that ensemble methods like this give good accuracy, which is why we chose XGBoost
+for all four of our models.
+
+\section{Conversational AI in Patient Support}
+
+Large language models (LLMs) can answer medical questions in plain, friendly language when they are
+given a careful prompt, and they can tell when a situation sounds urgent. Many providers now offer
+their models through the same OpenAI-compatible interface~\cite{openai}, so an app can switch
+between OpenAI, Groq-hosted Llama models or xAI without code changes. These services can be down or
+rate-limited, so a medical assistant also needs a fallback that still gives safe answers.
+
+\section{Mobile Health and Cross-Platform Development}
+
+Health apps on a phone are useful because the phone is always with the patient. An app can be written
+separately for each platform (Kotlin for Android, Swift for iOS) or once with a cross-platform
+framework such as React Native or Flutter. React Native~\cite{reactnative} turns TypeScript code into
+real native screens, and Expo~\cite{expo} adds ready-made modules for notifications, location and
+secure storage. Our website and backend were already written in TypeScript, so React Native let all
+three parts share one language and one set of type definitions.
+
+\section{Push Notification Systems}
+
+A WebSocket only reaches an app that is open. To reach a phone whose app is closed, Android uses
+Firebase Cloud Messaging (FCM) and iOS uses the Apple Push Notification service (APNs)~\cite{fcm}.
+The Expo Push Service~\cite{expopush} sends to both through one API, using a push token for each
+device. Because the phone's operating system shows the notification, the donor sees the alert even
+when they are not using the app.
+
+\section{Geospatial Matching and Routing}
+
+Finding the nearest donors is a location query. MongoDB stores locations as GeoJSON points and can
+quickly answer ``who is within this distance'' with a 2dsphere index~\cite{mongogeo}. For maps,
+OpenStreetMap~\cite{osm} provides free map data, and the Leaflet library~\cite{leaflet} draws
+interactive maps in a browser or inside a mobile WebView. The Open Source Routing Machine
+(OSRM)~\cite{osrm2011} finds the shortest road route between two points, which we use to show a
+donor how to reach the patient.
+
+\section{Research Gap}
+
+Real-time alerts, blood donation websites, health prediction models, chatbots, mobile push alerts and
+map-based matching have all been built before, but separately. We did not find a system for the
+thalassemia community that brings them together, and in particular none that combines real-time SOS,
+alerts to offline donors, location-based matching with routes, and ML screening on both web and
+mobile. ThalAI Connect puts these pieces into one system with a single shared backend.
+
+%------------------------------------------------------------
+% CHAPTER 3: SYSTEM DESIGN AND ARCHITECTURE
+%------------------------------------------------------------
+\chapter{System Design and Architecture}
+
+\section{Overview}
+
+The system is split into separate parts that can each be built, tested and deployed on their own.
+The minor project had four parts. In the major project we added the mobile app and moved the code
+that the apps and the server have in common into a shared package. The parts talk to each other over
+HTTPS (REST) and WebSockets.
+
+\section{High-Level Architecture}
+
+Figure~\ref{fig:architecture} shows how the parts fit together:
+
+\begin{itemize}
+    \item \textbf{Web client (Next.js 16)}: The website, with separate dashboards for patients, donors and administrators. It calls the backend's REST API using an HttpOnly session cookie and gets live updates over a WebSocket.
+    \item \textbf{Mobile client (React Native / Expo SDK 58)} \emph{(new)}: The Android and iOS app for patients and donors (administrators use the website). It uses the same REST API and WebSocket events as the website, keeps its sign-in token in the phone's secure storage, and receives push notifications.
+    \item \textbf{Shared package} \emph{(new)}: Zod validation schemas, TypeScript types, WebSocket event names and an API client. The website, the app and the backend all import it, so they agree on the shape of every request and response.
+    \item \textbf{Backend API and real-time engine (Node.js / Express 5 / TypeScript / Socket.io)}: The core of the system. It handles sessions and access control, reads and writes the database through Mongoose, runs the SOS process, matches donors, sends alerts (WebSocket, push, e-mail, SMS), and passes ML and chat requests to the AI service. Each user has their own Socket.io room, so an alert only goes to the donors it is meant for.
+    \item \textbf{AI service (Python / Flask)}: Runs the four XGBoost models (anemia detection, anemia type, hemoglobin estimation, thalassemia screening) and the chat endpoint, which calls an OpenAI-compatible language model.
+    \item \textbf{Database (MongoDB)}: Stores users, donor statistics, SOS alerts and their delivery logs, donations, achievements, appointments and sign-in sessions. User and SOS locations are GeoJSON points with a 2dsphere index.
+\end{itemize}
+
+The backend also uses a few outside services: the Expo Push Service (which delivers through FCM and
+APNs), an SMTP server for e-mail, an SMS gateway (an Android phone running an SMS gateway app, or
+Twilio), the OSRM routing service, OpenStreetMap map tiles, and an IP-location service that gives an
+approximate position when GPS is not available.
+
+\section{Technology Stack}
+
+\begin{table}[H]
+\centering
+\caption{Technology Stack Overview}
+\label{tab:techstack}
+\renewcommand{\arraystretch}{1.3}
+
+\begin{tabular}{|p{3.1cm}|p{4.6cm}|p{5.4cm}|}
+\hline
+\textbf{Layer} & \textbf{Technology} & \textbf{Purpose} \\
+\hline
+
+Web Interface      & Next.js 16, React 19, Tailwind CSS v4          & Responsive, role-based dashboards \\
+\hline
+UI Components      & Lucide Icons, Framer Motion                    & Icons and animations \\
+\hline
+Mobile App (new)   & React Native 0.88, Expo SDK 58, Expo Router    & Android and iOS app for patients and donors \\
+\hline
+Device APIs (new)  & expo-notifications, expo-location, expo-secure-store & Push alerts, GPS location, secure token storage \\
+\hline
+Maps (new)         & Leaflet, OpenStreetMap, OSRM                   & Donor maps, live location, route to the patient \\
+\hline
+Shared Code (new)  & TypeScript, Zod 4                              & Common types and validation for web, mobile and backend \\
+\hline
+Backend API        & Node.js, Express 5, TypeScript                 & REST APIs, sessions, business logic \\
+\hline
+Database           & MongoDB, Mongoose 9                            & Document storage and location queries \\
+\hline
+Real-Time Layer    & Socket.io 4 (WebSocket)                        & Live SOS alerts and updates \\
+\hline
+Alert Delivery (new) & Expo Push, Nodemailer, SMS gateway / Twilio  & Reach donors whose app is closed \\
+\hline
+AI / ML Service    & Python, Flask, XGBoost 3                       & Health prediction APIs \\
+\hline
+ML Libraries       & scikit-learn, Pandas, NumPy, joblib            & Training, data processing, saving models \\
+\hline
+LLM Integration    & OpenAI-compatible API (OpenAI, Groq, xAI) with a built-in fallback & Chat assistant \\
+\hline
+Authentication     & JWT with server-side sessions, bcrypt          & Revocable sign-in and role-based access \\
+\hline
+Testing (new)      & Jest, Supertest                                & Automated API, access and security tests \\
+\hline
+
+\end{tabular}
+\end{table}
+
+\section{Database Design}
+
+MongoDB does not enforce relations between collections, so we keep the links between documents
+consistent in the backend code. The main collections are:
+
+\begin{itemize}
+    \item \textbf{User}: One document per account, with the role (patient / donor / admin), bcrypt-hashed password, blood group, phone number, location as a GeoJSON point (2dsphere index), availability (Available / Maybe / Offline), date of last donation, failed-login count and lock time, and the push tokens of the user's phones.
+    \item \textbf{DonorProfile}: A donor's statistics: total donations, last donation date, SOS alerts received and accepted (used for the response rate), and impact points for the leaderboard.
+    \item \textbf{SOSAlert}: One emergency request. It holds the patient, blood group, hospital and location; the status (\texttt{active} while waiting, \texttt{resolved} once a donor accepts, \texttt{completed} once the patient confirms the donation, or \texttt{expired} / \texttt{cancelled}); the donor responses and the accepted donor; whether it is an open SOS or a direct request to one donor; its escalation and expiry times; and a delivery log with one entry for every alert sent (channel, recipient, and whether it was sent, failed or skipped).
+    \item \textbf{Donation}: Each donation (donor, date, hospital, units, verification status). It is used for donation history, achievements and the 90-day rule.
+    \item \textbf{Achievement}: The badges (bronze, silver, gold and others) a donor has earned.
+    \item \textbf{Appointment} \emph{(new)}: A patient's planned transfusions and check-ups, along with the next transfusion predicted from their history.
+    \item \textbf{Session} \emph{(new)}: One document per sign-in (device type, when it was created and last used, expiry and revocation time). Because it is checked on every request, logging out or signing out other devices works immediately.
+\end{itemize}
+
+\section{System Diagrams}
+
+The diagrams below show the architecture, the main workflows and the data model.
+
+%--- Architecture -----------------------------------------------------------
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\small]
+\node[box=cweb, minimum width=4.4cm] (web) at (0,0) {\textbf{Web Client}\\Next.js 16, React 19\\Patient, Donor, Admin};
+\node[box=cmob, minimum width=4.4cm] (mob) at (5.6,0) {\textbf{Mobile App}\\React Native, Expo SDK 58\\Patient, Donor};
+\node[box=cback, minimum width=10cm, minimum height=2.1cm] (api) at (2.8,-3.2)
+  {\textbf{Backend API and Real-Time Engine}\\Node.js, Express 5, TypeScript, Socket.io\\Sessions $\cdot$ role checks $\cdot$ SOS lifecycle\\Matching $\cdot$ alert delivery $\cdot$ escalation};
+\node[box=cdb, minimum width=4.4cm] (db) at (0,-6.3) {\textbf{MongoDB}\\7 collections\\2dsphere location index};
+\node[box=cai, minimum width=4.4cm] (ai) at (5.6,-6.3) {\textbf{AI Service}\\Python, Flask\\4 XGBoost models, chat};
+\node[box=cext, minimum width=3.7cm, align=left] (ext) at (10.9,-3.2)
+  {\textbf{External services}\\Expo Push (FCM / APNs)\\SMTP e-mail\\SMS gateway / Twilio\\OSRM routing\\IP geolocation};
+\node[box=cext, minimum width=3.7cm] (llm) at (10.9,-6.3) {\textbf{LLM API}\\OpenAI-compatible\\(OpenAI, Groq, xAI)};
+\node[box=cext, minimum width=3.7cm] (osm) at (10.9,0) {\textbf{Map tiles}\\OpenStreetMap\\(drawn with Leaflet)};
+\node[draw, dashed, rounded corners=2pt, minimum width=15.3cm, align=center, font=\footnotesize, inner sep=5pt] at (5.25,-8.1)
+  {\textbf{Shared package} --- Zod schemas, TypeScript types, socket event names and API client, used by the web client, the mobile app and the backend};
+\draw[darr] (web.south) -- node[lbl]{HTTPS REST\\+ WebSocket} (web.south |- api.north);
+\draw[darr] (mob.south) -- node[lbl]{HTTPS REST\\+ WebSocket} (mob.south |- api.north);
+\draw[darr] (db.north |- api.south) -- node[lbl]{Mongoose} (db.north);
+\draw[darr] (ai.north |- api.south) -- node[lbl]{HTTP +\\API key} (ai.north);
+\draw[arr] (api.east) -- (ext.west);
+\draw[arr] (ai.east) -- (llm.west);
+\draw[arr, dashed] (mob.east) -- (osm.west);
+\end{tikzpicture}}
+\caption{High-level architecture: web and mobile clients, backend, AI service, database, shared package, and external services}
+\label{fig:architecture}
+\end{figure}
+
+%--- SOS workflow -----------------------------------------------------------
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.42cm, font=\small]
+\node[box=cmob, text width=7.2cm] (s1) {Patient taps \textbf{Send SOS} and confirms (website or app)};
+\node[box=cback, text width=7.2cm, below=of s1] (s2) {Backend checks the session and saves the SOS as \texttt{active}};
+\node[box=cback, text width=7.2cm, below=of s2] (s3) {Find donors: compatible blood group, \emph{Available}, no donation in the last 90 days, within 15 km};
+\node[decision, below=of s3] (d1) {Anyone\\found?};
+\node[box=cback, text width=2.6cm, right=1.1cm of d1] (s3b) {Widen the search to 50 km};
+\node[box=cback, text width=7.2cm, below=of d1] (s4) {Rank by score (distance 40\%, availability 30\%, recency 20\%, response 10\%) and take the best five};
+\node[box=cback, text width=7.2cm, below=of s4] (s5) {Alert the donors: live WebSocket if online; push, e-mail and SMS if not. Log every attempt};
+\node[decision, below=of s5] (d2) {A donor\\accepts?};
+\node[box=cext, text width=3.3cm, right=1.1cm of d2] (e1) {After 30 s: escalate (hospital phone)\\After 10 min: \texttt{expired}, patient told};
+\node[box=cback, text width=7.2cm, below=of d2] (s6) {Atomic accept: the first donor wins (\texttt{resolved}); later accepts are refused};
+\node[box=cmob, text width=7.2cm, below=of s6] (s7) {Patient sees the donor's name and phone at once (\texttt{sos-accepted})};
+\node[box=cmob, text width=7.2cm, below=of s7] (s8) {After the donation the patient taps \textbf{Donation received}: \texttt{completed}, donation recorded once, donor notified};
+\draw[arr] (s1) -- (s2);
+\draw[arr] (s2) -- (s3);
+\draw[arr] (s3) -- (d1);
+\draw[arr] (d1) -- node[lbl, right]{yes} (s4);
+\draw[arr] (d1) -- node[lbl, above]{no} (s3b);
+\draw[arr] (s3b) |- (s4);
+\draw[arr] (s4) -- (s5);
+\draw[arr] (s5) -- (d2);
+\draw[arr] (d2) -- node[lbl, right]{yes} (s6);
+\draw[arr] (d2) -- node[lbl, above]{no} (e1);
+\draw[arr] (s6) -- (s7);
+\draw[arr] (s7) -- (s8);
+\end{tikzpicture}
+\caption{SOS emergency workflow, from the patient's request to the confirmed donation}
+\label{fig:sos_workflow}
+\end{figure}
+
+%--- Health (ML) workflow: the existing image from the minor project ----------
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\linewidth]{health_workflow.png}
+\caption{Health Guard (ML prediction) workflow}
+\label{fig:health_workflow}
+\end{figure}
+
+%--- Entity relationship diagram --------------------------------------------
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize]
+\node[entity=cback] (user) at (0,0) {\textbf{User}\nodepart{two}\_id, name, email, phone\\role (patient / donor / admin)\\passwordHash, bloodGroup\\location (GeoJSON point)\\avail, lastDonated\\failedLogins, lockedUntil\\pushTokens[ ]};
+\node[entity=cdb] (session) at (-6.2,2.2) {\textbf{Session}\nodepart{two}userId\\client (web / desktop / mobile)\\createdAt, lastSeenAt\\expiresAt, revokedAt};
+\node[entity=cdb] (appt) at (-6.2,-2.4) {\textbf{Appointment}\nodepart{two}patientId\\date, time, type\\hospital, doctor, notes\\source (planned / predicted)};
+\node[entity=cweb] (profile) at (6.2,3.0) {\textbf{DonorProfile}\nodepart{two}userId (unique)\\totalDonations, lastDonationDate\\totalSOS, acceptedSOS\\impactPoints};
+\node[entity=cweb] (ach) at (6.2,0) {\textbf{Achievement}\nodepart{two}donorId (unique)\\badges[ ]\\bronze, silver, gold};
+\node[entity=cweb] (don) at (6.2,-2.9) {\textbf{Donation}\nodepart{two}donorId, date\\hospitalName, unitsDonated\\status, verified};
+\node[entity=cmob] (sos) at (0,-5.4) {\textbf{SOSAlert}\nodepart{two}patientId, bloodGroup, hospital, location\\status (active / resolved / completed / expired / cancelled)\\responders[ ], acceptedDonor, targetedDonor\\requestType (sos / direct)\\escalateAt, escalated, expiresAt\\deliveryLogs[ ] (channel, recipient, result)};
+\draw[thick] (user.west) -- node[lbl]{1 : N} (session.east);
+\draw[thick] (user.west) -- node[lbl]{1 : N} (appt.east);
+\draw[thick] (user.east) -- node[lbl]{1 : 1} (profile.west);
+\draw[thick] (user.east) -- node[lbl]{1 : 1} (ach.west);
+\draw[thick] (user.east) -- node[lbl]{1 : N} (don.west);
+\draw[thick] ([xshift=-0.8cm]user.south) -- node[lbl]{raises\\1 : N} ([xshift=-0.8cm]user.south |- sos.north);
+\draw[thick] ([xshift=0.8cm]user.south) -- node[lbl]{accepts\\1 : N} ([xshift=0.8cm]user.south |- sos.north);
+\end{tikzpicture}}
+\caption{Entity relationship diagram of the seven MongoDB collections}
+\label{fig:er}
+\end{figure}
+
+%--- Mobile navigation -------------------------------------------------------
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\small]
+\node[box=cmob, text width=5cm] (in) at (0,0) {Sign in or register\\(choose donor or patient)};
+\node[decision] (role) at (0,-1.9) {Role?};
+\node[box=cback, text width=6cm, align=left, font=\small\raggedright] (donor) at (-3.8,-5.4)
+  {\textbf{Donor tabs}\\Home --- availability, live status\\Alerts --- incoming SOS requests\\\quad$\hookrightarrow$ SOS detail: map and Accept\\History --- past donations\\Profile --- push, location, sign out\\[2pt]\footnotesize\emph{Tapping an SOS notification opens the SOS detail}};
+\node[box=cweb, text width=6cm, align=left, font=\small\raggedright] (patient) at (3.8,-5.4)
+  {\textbf{Patient tabs}\\Home --- SOS, donors nearby, next transfusion\\Donors --- map, list, request blood\\Health --- ML prediction\\My SOS --- requests, confirm donation\\Profile --- location, sign out};
+\node[box=cext, text width=3.2cm] (admin) at (0,-9.3) {Administrator:\\directed to the website};
+\draw[arr] (in) -- (role);
+\draw[arr] (role.west) -| node[lbl, pos=0.25, above]{donor} (donor.north);
+\draw[arr] (role.east) -| node[lbl, pos=0.25, above]{patient} (patient.north);
+\draw[arr] (role.south) -- node[lbl, pos=0.12, right]{admin} (admin.north);
+\end{tikzpicture}
+\caption{Mobile app navigation: each role sees only its own tabs}
+\label{fig:mobile_nav}
+\end{figure}
+
+%--- Session sign-in sequence -----------------------------------------------
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize]
+\foreach \x/\name/\col in {0/Client (web or app)/cmob, 7/Backend/cback, 12/MongoDB/cdb} {
+  \node[box=\col, minimum width=3cm] at (\x,0) {\textbf{\name}};
+  \draw[dashed, gray] (\x,-0.5) -- (\x,-10.6);
+}
+\newcommand{\msg}[4]{\draw[arr] (#1,#3) -- node[above, font=\scriptsize, align=center]{#4} (#2,#3);}
+\msg{0}{7}{-1.0}{POST /api/auth/login (e-mail, password)}
+\msg{7}{12}{-1.7}{find user, bcrypt check;\\5 failures lock 15 min}
+\msg{7}{12}{-2.5}{create Session}
+\msg{7}{0}{-3.3}{token \{user id, session id\}: HttpOnly cookie or secure storage}
+\msg{0}{7}{-4.3}{any API request with the token}
+\msg{7}{12}{-5.0}{session still active?}
+\msg{7}{0}{-5.7}{data, or 401 if the session has ended}
+\msg{0}{7}{-6.7}{GET /api/auth/socket-ticket}
+\msg{7}{0}{-7.4}{socket ticket (60 s, tied to the session)}
+\msg{0}{7}{-8.1}{WebSocket connect with the ticket: join room = user id}
+\msg{0}{7}{-9.1}{POST /api/auth/logout}
+\msg{7}{12}{-9.7}{revoke Session}
+\msg{7}{0}{-10.4}{old token used again: 401}
+\end{tikzpicture}}
+\caption{Session-based sign-in, WebSocket ticket, and logout}
+\label{fig:auth_sequence}
+\end{figure}
+
+%--- Location lookup ---------------------------------------------------------
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[font=\small, node distance=0.9cm]
+\node[box=cmob, text width=2.4cm] (l1) {Precise GPS};
+\node[box=cmob, text width=2.4cm, right=of l1] (l2) {Quick GPS\\(lower accuracy)};
+\node[box=cback, text width=2.4cm, right=of l2] (l3) {Location saved on the account};
+\node[box=cext, text width=2.4cm, right=of l3] (l4) {Approximate location from IP};
+\node[box=cweb, text width=2.4cm, right=of l4] (l5) {Pick on the map by hand};
+\foreach \a/\b in {l1/l2, l2/l3, l3/l4, l4/l5} \draw[arr] (\a) -- node[lbl, above]{fails} (\b);
+\node[box=cback, minimum width=15.6cm] (use) at ($(l1)!0.5!(l5) + (0,-2.1)$) {Position used for matching, maps, routes and the SOS; if a step fails, the page explains how to fix it};
+\foreach \n in {l1, l2, l3, l4, l5} \draw[arr] (\n.south) -- node[lbl, right]{found} (\n.south |- use.north);
+\end{tikzpicture}}
+\caption{Location lookup with fallbacks}
+\label{fig:location}
+\end{figure}
+
+
+%------------------------------------------------------------
+% CHAPTER 4: IMPLEMENTATION
+%------------------------------------------------------------
+\chapter{Implementation}
+
+\section{Web Frontend (Next.js 16)}
+
+The website is built with Next.js~16~\cite{nextjs} and React~19, styled with Tailwind CSS~v4, and uses
+Framer Motion for animations and Lucide for icons. Every number and list on the dashboards comes from
+the backend for the signed-in user; there is no sample or placeholder data anywhere on the site.
+
+\subsection{Role-Based Dashboards}
+
+After signing in, each user lands on the dashboard for their role:
+
+\begin{itemize}
+    \item \textbf{Patient}: the next transfusion date (worked out from the gaps between the patient's own past transfusions), a form to log transfusions, compatible donors nearby with a distance filter and a map, the CBC form for ML predictions, the one-tap SOS button, SOS history with a ``Donation received'' button, and the chat assistant.
+    \item \textbf{Donor}: incoming SOS alerts showing the blood group needed, the hospital and the distance; Accept and Decline buttons; an availability switch; a map with the donor's own location; donation history with PDF and CSV export; and achievements.
+    \item \textbf{Admin}: platform statistics, user management, and the SOS delivery log, which lists every alert sent on every channel and whether it got through.
+\end{itemize}
+
+\subsection{Maps and Location}
+
+Maps use Leaflet~2~\cite{leaflet} with OpenStreetMap tiles~\cite{osm}. ``Locate me'' finds the user's
+position and ``Pick on map'' lets them set it by hand. ``Show route'' asks the backend for a road
+route (from OSRM~\cite{osrm2011}) and draws it with the distance and travel time; ``Navigate'' then
+opens turn-by-turn directions. To find the position, the site tries precise GPS first, then a quicker
+but less accurate GPS fix, then the location saved on the account, and finally an approximate
+location from the IP address. If a step fails, the page tells the user how to fix it, for example how
+to allow location access in their browser.
+
+\subsection{SOS Flow on the Website}
+
+The patient picks the blood group needed and, if they want, the hospital; the location comes from
+the device. A second tap is needed to confirm, so an SOS cannot be sent by accident. Until a donor
+accepts, the page shows that the request is waiting. When a donor accepts, the backend sends a
+\texttt{sos-accepted} event and the donor's name and phone number appear right away, so the patient
+can call them. After the donation, the patient taps ``Donation received''. This records the donation
+exactly once (tapping again changes nothing) and lets the donor know through a
+\texttt{donation-recorded} event.
+
+\section{Backend API (Node.js / Express 5)}
+
+The backend is written in TypeScript on Node.js with Express~5, in layers: routes, then middleware,
+then services, then models. Routes are grouped by feature (authentication, SOS, donors, patient,
+admin, AI, directions). Middleware checks the session, the user's role and rate limits. Services hold
+the matching, scoring, notification and session logic, and Mongoose models describe the stored data.
+Request bodies are validated with the Zod schemas from the shared package.
+
+\subsection{Authentication}
+
+In the minor project, a signed JSON Web Token (JWT)~\cite{jwt} was the only proof of who the user
+was. The problem was that a token stayed valid until it expired, even after the user logged out. For
+the major project we added \textbf{server-side sessions}. At login the server creates a Session
+document and signs a JWT (HS256, with a fixed issuer and audience) that holds only the user's id and
+the session id. The website stores the token in an HttpOnly cookie; the app stores it in the phone's
+secure storage and sends it as a bearer token. On every request the middleware checks the signature
+\emph{and} that the session still exists and has not been revoked, so logging out or signing out
+other devices takes effect straight away. Users can see their active sessions and end any of them.
+A second middleware then checks whether the user's role is allowed to use the route.
+
+We also added the following protections, based on OWASP guidance~\cite{owasp}:
+\begin{itemize}
+    \item Passwords are stored as bcrypt hashes and must be 8--128 characters long with at least one letter and one digit.
+    \item Five failed logins lock the account for 15 minutes. A login attempt for an e-mail that does not exist still runs a bcrypt comparison, so the response time does not reveal which accounts exist.
+    \item The login, SOS and location endpoints are rate-limited.
+    \item Connecting to the WebSocket needs a socket ticket: a separate token that lasts 60 seconds and is tied to the user's session.
+    \item API responses carry \texttt{Cache-Control: no-store}. A request with an ended or invalid session gets HTTP 401 and its cookie is cleared.
+\end{itemize}
+
+\subsection{SOS API}
+
+The main SOS endpoints are listed below.
+
+\begin{table}[H]
+\caption{SOS Management API Endpoints}
+\label{tab:sosapi}
+\centering
+\small
+\begin{tabular}{|l|l|p{6.3cm}|}
+\hline
+\textbf{Method} & \textbf{Endpoint} & \textbf{Description} \\
+\hline
+POST & \texttt{/api/sos}                      & Patient raises an SOS: finds and ranks donors, then alerts them live and by push, e-mail, and SMS. \\
+\hline
+POST & \texttt{/api/sos/public}               & Emergency SOS without an account (a short guest session is created). \\
+\hline
+POST & \texttt{/api/sos/respond}              & Donor accepts or declines; the first accept wins. \\
+\hline
+POST & \texttt{/api/sos/:id/complete}         & Patient confirms the donation was received; recorded exactly once. \\
+\hline
+GET  & \texttt{/api/sos}                      & The patient's own requests, with the accepting donor's name and phone. \\
+\hline
+GET  & \texttt{/api/sos-alerts}               & The donor's incoming alerts. \\
+\hline
+GET  & \texttt{/api/donors/nearby}            & Available, compatible donors near a point (patient view). \\
+\hline
+GET  & \texttt{/api/directions}               & Road route between two points (OSRM). \\
+\hline
+GET  & \texttt{/api/location/approx}          & Approximate location from the IP address. \\
+\hline
+GET  & \texttt{/api/admin/sos-delivery-logs}  & Every alert sent, per channel, with its result (admin). \\
+\hline
+\end{tabular}
+\normalsize
+\end{table}
+
+\subsection{Donor Matching}
+
+When an SOS comes in, the backend runs a location query on the User collection (using the 2dsphere
+index) for donors who:
+\begin{itemize}
+    \item have a blood group that can be given to the requested group (we use full ABO and Rh compatibility, not just an exact match or O-negative);
+    \item are marked \emph{Available};
+    \item have never donated, or last donated more than 90 days ago;
+    \item are within 15~km of the patient, or within 50~km if no one qualifies within 15~km.
+\end{itemize}
+These donors are ranked by a weighted score, and the top five are alerted:
+\begin{equation}
+  S = 0.4\,S_{\text{distance}} + 0.3\,S_{\text{availability}} + 0.2\,S_{\text{recency}} + 0.1\,S_{\text{response}}
+\end{equation}
+Each part is between 0 and 1. A donor scores higher if they are closer, available, last donated
+longer ago, and have answered more requests in the past. Donors who are online get the alert
+immediately over Socket.io; the rest get it by push notification, e-mail and SMS
+(Section~\ref{sec:delivery}).
+
+Patients can also look for donors themselves (\texttt{/api/donors/nearby}). The server returns only
+available, eligible donors whose blood suits the signed-in patient, within the chosen distance (up to
+750~km and 50 donors), along with the distance and their last donation date.
+
+\subsection{Handling Two Donors Accepting at Once}
+
+Two donors might press ``Accept'' on the same alert at the same moment, and only one of them should
+be assigned. We handle this with a single atomic MongoDB \texttt{findOneAndUpdate}. It matches the
+alert only if it is still \texttt{active}, has no accepted donor, has not already been answered by
+this donor, and (for a direct request) was sent to this donor. In the same step it records the
+response, sets \texttt{acceptedDonor} and changes the status to \texttt{resolved}. Only the first
+request can match; any later one gets ``Alert already handled or expired''. The winning donor is then
+marked as busy (availability \emph{Maybe}) and earns 20 impact points, and the patient receives the
+\texttt{sos-accepted} event with the donor's name and phone number.
+
+We use the same idea wherever something must happen only once. Confirming a donation a second time
+gets the answer ``already recorded'', and expiring an alert is done with one update, so the patient
+is told only once even if two copies of the server are running.
+
+\subsection{Alerts to Offline Donors and Escalation}
+\label{sec:delivery}
+
+A WebSocket only reaches donors who have the app or website open. For everyone else, the backend
+sends the same alert through three more channels:
+\begin{itemize}
+    \item \textbf{Push notification} to every phone the donor has registered, through the Expo Push Service~\cite{expopush} (which uses FCM on Android and APNs on iOS). Tapping it opens that SOS in the app.
+    \item \textbf{E-mail} through an SMTP server, using Nodemailer.
+    \item \textbf{SMS} through an Android phone running an SMS gateway app (free, using the phone's own SIM), or WhatsApp/SMS through Twilio if a Twilio account is set up.
+\end{itemize}
+Each attempt is saved in the alert's delivery log with the channel, the recipient and the result
+(\emph{sent}, \emph{failed} or \emph{skipped}), and administrators can look through it.
+
+If nobody accepts an SOS, a background \emph{sweeper} that runs at a fixed interval takes over. After
+30 seconds with no accept, it escalates the alert, for example by messaging the hospital's phone
+number if one is set. After 10 minutes the alert expires and the patient is sent a message. Our
+earlier version used a separate in-memory timer for each alert, and those timers were lost whenever
+the server restarted. The sweeper stores its state (\texttt{escalateAt}, \texttt{escalated},
+\texttt{expiresAt}) in the database, so pending escalations survive a restart.
+
+\subsection{Gamification and Reports}
+
+Each accepted SOS adds to the donor's response statistics and impact points. Donors earn badges
+(bronze, silver, gold and others) as they donate more, and a leaderboard ranks donors by impact.
+Donors can download their donation history as a PDF report or a CSV file.
+
+\section{AI Service (Python / Flask)}
+
+\subsection{Training Pipeline}
+
+All four models are trained by one script (\texttt{train\_models.py}), so the results can be
+reproduced. Each dataset is split into 80\% training and 20\% test data with a fixed random seed (42).
+For the classifiers the split is stratified, so every class keeps the same share in both parts. Each
+model is an XGBoost model~\cite{chen2016} with fixed settings, trained with help from
+scikit-learn~\cite{scikit}. The trained models are saved with \texttt{joblib}, and a metadata file
+(\texttt{model\_metadata.json}) records each model's feature order, class labels and test scores. The
+Flask service reads this file at startup, so the labels shown to users always match the trained model.
+
+The backend endpoint \texttt{POST /api/patient/predictions/model} passes the patient's CBC values on to
+the Flask endpoint \texttt{POST /api/ml/predict}. That endpoint needs an API key and checks that every
+value is within a sensible range. If the Flask service cannot be reached, the backend falls back to
+its own rule-based checks, so the patient still gets a result.
+
+\subsection{Anemia Detection Model}
+
+This binary classifier decides whether a sample shows anemia. It uses five inputs (gender,
+hemoglobin, MCH, MCHC and MCV) and is trained on 1,421 records~\cite{ds_anemia}. Since hemoglobin itself is one of the inputs, the
+task is close to a simple threshold rule, which is why it scores perfectly on the test set
+(Chapter~5).
+
+\subsection{Anemia Type Classification Model}
+
+This classifier takes a full CBC (14 values: WBC, lymphocyte and neutrophil percentages and counts,
+RBC, HGB, HCT, MCV, MCH, MCHC, platelets, PDW and PCT) and assigns it to one of nine classes: Healthy,
+Iron deficiency anemia, Leukemia, Leukemia with thrombocytopenia, Macrocytic anemia, Normocytic
+hypochromic anemia, Normocytic normochromic anemia, Other microcytic anemia and Thrombocytopenia
+(1,281 records)~\cite{ds_types}. The class names come from the data itself. The app shows the most
+likely class with its confidence. There is no thalassemia class here; that is handled by the separate
+screening model.
+
+\subsection{Hemoglobin Estimation Model}
+
+This regressor estimates hemoglobin from ten other CBC values: age, sex, RBC, PCV, MCV, MCH, MCHC,
+RDW, total leukocyte count (TLC) and platelets. It is trained on 364 patients from a diagnostic centre
+in Lucknow, India~\cite{ds_cbc}, using 400 trees of depth 4 and a learning rate of 0.08. It estimates
+the \emph{current} hemoglobin from the other values, which is useful for cross-checking a report. It
+does not forecast future values.
+
+The next transfusion date is worked out separately by the backend from the patient's own records: it
+is the last transfusion date plus the average gap between past transfusions (at least 14 days). If
+there is only one record, we assume a 21-day cycle and mark the date as an estimate.
+
+\subsection{Thalassemia Screening Model} % new in the major project
+
+This model sorts a routine CBC (age, sex, RBC, hemoglobin, MCV, MCH, MCHC, RDW) into four groups:
+Beta thalassemia, HbE, Normal and Other variant. It is trained on 13,025 HPLC-confirmed screening
+records from West Bengal, India~\cite{ds_hplc}. About 90\% of these records are Normal, so we use
+balanced sample weights during training so that the rare groups still count. For a screening tool,
+missing an abnormal case is the worst mistake, so the model flags a sample whenever the probability
+of ``not Normal'' is 0.2 or more. We picked 0.2 because it is the lowest threshold that still keeps
+specificity at 0.80 or above. A flag means ``get a confirmatory HPLC test'', not a diagnosis, and the
+result tells the user this.
+
+\subsection{Chat Assistant}
+
+The assistant's system prompt tells it to act as a caring thalassemia care partner and gives it
+background on diet, transfusion timing, chelation, donor eligibility and how to use the platform. If
+a patient describes serious symptoms, it tells them to use the SOS button or get emergency care. It
+calls an OpenAI-compatible API~\cite{openai}; the provider (OpenAI, Groq or xAI) is picked from the
+API key that is configured, and several models are tried one after another (for example GPT-OSS-120B,
+Llama~3.3~70B and Llama~3.1~8B on Groq). If none of them can be reached, a rule-based assistant built
+into the backend answers common questions on chelation, diet, transfusions, donation and emergencies,
+so the user always gets a reply.
+
+\section{Real-Time Engine (Socket.io)}
+
+A Socket.io server~\cite{socketio} runs inside the backend. To connect, a client first asks the API
+for a socket ticket (valid for 60 seconds and tied to its session) and sends it when opening the
+WebSocket. The server then adds the connection to a room named after the user's id, so a message can
+be sent to one user on all of their open devices. Nothing is broadcast to everyone. The event names
+are defined in the shared package, so the website, the app and the backend always use the same names:
+
+\begin{table}[H]
+\caption{Real-Time (Socket.io) Events}
+\label{tab:events}
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Event} & \textbf{Sent to} & \textbf{Meaning} \\
+\hline
+\texttt{sos-alert}         & Donor   & A new SOS or a direct request for this donor. \\
+\hline
+\texttt{sos-accepted}      & Patient & A donor accepted; includes the donor's name and phone. \\
+\hline
+\texttt{sos-status}        & Both    & The SOS was completed or cancelled. \\
+\hline
+\texttt{donor-location}    & Patient & The accepted donor's current position. \\
+\hline
+\texttt{donation-recorded} & Donor   & The patient confirmed the donation. \\
+\hline
+\end{tabular}
+\end{table}
+
+\section{Mobile Application} % new in the major project
+
+The mobile app is built with React Native~0.88~\cite{reactnative} and Expo SDK~58~\cite{expo} and runs
+on Android and iOS from one TypeScript codebase. It talks to the same backend as the website and
+imports the same types, validation schemas and event names from the shared package.
+
+\subsection{Navigation and Roles}
+
+Screens are organised with Expo Router, which uses one file per screen. After sign-in, protected
+route groups show each user only the screens for their role: donors see the donor tabs, patients see
+the patient tabs, and administrators are sent to the website. New users can register in the app as
+either a donor or a patient.
+
+\begin{itemize}
+    \item \textbf{Donor app}: \emph{Home} (availability switch and live connection status), \emph{Alerts} (incoming SOS requests), an \emph{SOS detail} screen with a map of the donor and the patient and an Accept button, \emph{History} and \emph{Profile}.
+    \item \textbf{Patient app}: \emph{Home} (send an SOS with a confirming second tap, follow the SOS in progress, see how many compatible donors are available within 25~km, and the next transfusion date), \emph{Donors} (map and list with a distance filter, ``Available now'' status, last donation and a ``Request blood'' button), \emph{Health} (the ML prediction form and results), \emph{My SOS} (past requests and the ``Donation received'' button) and \emph{Profile}.
+\end{itemize}
+
+\subsection{Push Notifications}
+
+When a donor signs in, the phone asks for permission to show notifications, creates an Android
+notification channel for SOS alerts, and registers its Expo push token with the backend
+(\texttt{POST /api/me/push-token}). Tapping an SOS notification opens that SOS in the app. Push
+notifications need a development or store build of the app. In the Expo Go test app, the notification
+setup is skipped safely, and alerts still arrive over the WebSocket while the app is open.
+
+\subsection{Location and Maps}
+
+The app reads the GPS position with \texttt{expo-location} and saves it to the account
+(\texttt{POST /api/me/location}), so matching uses the donor's real position. Maps are drawn by
+Leaflet inside a WebView with OpenStreetMap tiles. Leaflet is loaded from a CDN with Subresource
+Integrity (SRI) hashes, so a tampered file would be rejected. Map pop-ups are built from plain text
+instead of HTML, so a user's name cannot be used to inject code. A ``Directions'' button opens the
+phone's own maps app for turn-by-turn navigation.
+
+\subsection{Secure Storage and Testing on a Phone}
+
+The sign-in token is kept in the phone's secure storage (\texttt{expo-secure-store}) and never in plain
+storage. During development we ran the app on a real Android phone with Expo Go, with the phone and
+the laptop on the same network (the phone's hotspot).
+
+\section{Screenshots}
+
+This section shows the main screens of the website and the app. We have only included the screens
+that matter most for the SOS process and the health features.
+
+\subsection{Website}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{sos_input.png}
+\caption[Website: sending an emergency SOS]{Website: sending an emergency SOS with blood group and location}
+\label{fig:web_sos}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{donor_sos.png}
+\caption[Website: a donor's incoming SOS alerts]{Website: a donor's incoming SOS alerts with Accept and Decline}
+\label{fig:web_donor_sos}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{find_donors.png}
+\caption{Website: compatible donors near the patient on an OpenStreetMap map}
+\label{fig:web_find_donors}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{ml_dashboard.png}
+\caption{Website: ML predictions from a CBC report}
+\label{fig:web_ml}
+\end{figure}
+
+\subsection{Mobile App} % new in the major project
+
+These screenshots were taken on an Android phone.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_patient_home.png}
+  \caption{Patient home with the SOS button}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_sos_push.png}
+  \caption{SOS push notification on the donor's phone}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_sos_detail.png}
+  \caption{SOS detail with map and Accept}
+\end{subfigure}
+\caption{Mobile app: an SOS from the patient to the donor}
+\label{fig:mobile_sos}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_my_sos.png}
+  \caption{My SOS: accepted donor and Donation received}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_donors_map.png}
+  \caption{Donors near the patient}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\linewidth}\centering
+  \phonescreen{m_health.png}
+  \caption{Health (ML prediction)}
+\end{subfigure}
+\caption[Mobile app: SOS follow-up, donors, and ML prediction]{Mobile app: following up the SOS, finding donors, and ML prediction}
+\label{fig:mobile_patient}
+\end{figure}
+
+
+%------------------------------------------------------------
+% CHAPTER 5: RESULTS AND OUTCOMES
+%------------------------------------------------------------
+\chapter{Results and Outcomes}
+
+\section{Overview}
+
+In this chapter we look at four things: how fast and how correctly the SOS system works, how accurate
+the four machine learning models are, what the automated tests cover, and how the mobile app behaved
+on a real phone.
+
+\section{SOS System Performance}
+
+We measured three things for the SOS system: latency (the time from a patient sending an SOS to a
+donor receiving it), reliability (whether the matched donor actually got the alert), and whether the
+``first accept wins'' rule holds when several donors accept at the same moment.
+
+\begin{table}[H]
+\caption{SOS Delivery Measurements}
+\label{tab:sos_perf}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{5.2cm}|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}p{5.4cm}|}
+\hline
+\textbf{Measurement} & \textbf{Result} & \textbf{How it was measured} \\
+\hline
+SOS to donor alert over WebSocket (median) & 151.8 ms & 15 runs; min 138.7 ms, mean 162.7 ms, max 247.7 ms \\
+\hline
+SOS request answered by the API (median) & 222.4 ms & Same 15 runs; includes matching and saving the SOS \\
+\hline
+Matched donors who received the alert & 15 of 15 & One target donor checked in every run \\
+\hline
+Five donors accept at the same time & Exactly one accepted & 15 runs; the other 4 were refused every time \\
+\hline
+\end{tabular}
+\end{table}
+
+We took these measurements with a test script on our development laptop, against the project's own
+MongoDB database. In each run a patient raised an SOS, a donor's live WebSocket connection recorded
+how long the alert took to arrive, and then five donors sent \emph{accept} at the same moment. We did
+not measure how long a push notification takes to reach a phone with the app closed, because that
+depends on the Expo and FCM/APNs services and on the phone's network.
+
+\begin{itemize}
+    \item \textbf{Matching}: Automated tests check that a patient is only shown donors whose blood group suits them, and that each part of the ranking score works as intended (distance 40\%, availability 30\%, recency 20\%, response 10\%). The end-to-end test also checks that a donor who has just donated is not matched again within 90 days.
+    \item \textbf{One donor per SOS}: Because accepting is a single atomic update, only the first accept succeeds and every later one gets ``Alert already handled or expired''. Confirming a donation twice records it only once.
+    \item \textbf{End-to-end flow}: A 14-step script goes through the whole process against a running server: patient and donor sign in, location, SOS, live alert over the WebSocket, accept, patient notified, donation confirmed. All 14 steps pass.
+\end{itemize}
+
+\section{Machine Learning Model Performance}
+
+Every model was evaluated on a 20\% test set that was kept aside and never used for training (random
+seed 42; stratified for the classifiers).
+
+\subsection{Hemoglobin Estimation Model}
+
+\begin{table}[H]
+\caption{Hemoglobin Estimation Model Performance (364 records)}
+\label{tab:hb_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Training Set (291)} & \textbf{Test Set (73)} \\
+\midrule
+RMSE (g/dL)  & 0.0127 & 0.5801 \\
+MAE (g/dL)   & 0.0087 & 0.3709 \\
+$R^2$ Score  & 1.0000 & 0.9372 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On reports it has not seen, the model is off by 0.37~g/dL on average. That is better than our minor
+project model (validation $R^2$ 0.8453, RMSE 0.9390), mostly because we added two more inputs: total
+leukocyte count and platelets. The training scores are almost perfect, which means the model fits its
+small training set very closely, so the test scores are the ones to trust.
+
+\subsection{Anemia Type Classification Model}
+
+\begin{table}[H]
+\caption[Anemia Type Classification Model Performance]{Anemia Type Classification Model Performance (9 classes, 1,281 records)}
+\label{tab:anemia_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Training Set (1,024)} & \textbf{Test Set (257)} \\
+\midrule
+Overall Accuracy        & 1.0000 & 0.9883 \\
+Macro F1-Score          & 1.0000 & 0.9325 \\
+Precision (Macro Avg)   & 1.0000 & 0.9635 \\
+Recall (Macro Avg)      & 1.0000 & 0.9228 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Overall accuracy is high, but the macro-averaged recall (0.92) is lower. A few of the nine classes
+have only a handful of test samples, so a single mistake in one of them pulls the average down.
+
+\subsection{Anemia Detection Model}
+
+\begin{table}[H]
+\caption{Anemia Detection Model Performance (1,421 records)}
+\label{tab:binary_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Metric} & \textbf{Training Set (1,136)} & \textbf{Test Set (285)} \\
+\midrule
+Accuracy / F1 / Precision / Recall & 1.0000 & 1.0000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A perfect score is expected here. Anemia is defined by a hemoglobin threshold and hemoglobin is one of
+the inputs, so the model is essentially learning that rule.
+
+\subsection{Thalassemia Screening Model} % new
+
+\begin{table}[H]
+\caption[Thalassemia Screening Model Performance]{Thalassemia Screening Model Performance (13,025 HPLC-confirmed records)}
+\label{tab:thal_model}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lc}
+\toprule
+\textbf{Metric (test set, 2,605 records)} & \textbf{Value} \\
+\midrule
+Screening sensitivity (abnormal correctly flagged), threshold 0.2 & 0.8032 \\
+Screening specificity (normal correctly cleared), threshold 0.2   & 0.8115 \\
+Four-group accuracy                                               & 0.8845 \\
+Four-group macro F1-Score                                         & 0.4778 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Using only routine CBC values, the screen catches about 80\% of abnormal samples and clears about
+81\% of normal ones. Telling the three abnormal groups apart is much harder (macro F1 0.48): about
+90\% of the data is normal, and the ``Other variant'' group has only 86 records. This is why the
+app says ``get an HPLC test'' rather than giving a diagnosis.
+
+\section{System Testing}
+
+We tested the platform at four levels:
+
+\begin{table}[H]
+\caption{Test Summary}
+\label{tab:tests}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{|p{4.2cm}|c|p{7.5cm}|}
+\hline
+\textbf{Test set} & \textbf{Checks} & \textbf{What it covers} \\
+\hline
+Automated API tests (Jest + Supertest, 9 suites) & 151 & Sign-in and sessions, role access on every API route, public SOS, donation confirmation, donor scoring, nearby donors, directions, push notifications, SOS messages \\
+\hline
+Security probes & 41 & Forged and outdated tokens; logout and signing out other devices; socket-ticket rules; attempts to gain admin rights (through headers, query, profile, or sign-up); password change; account lockout \\
+\hline
+End-to-end SOS flow & 14 & The full flow from SOS to confirmed donation against a running server \\
+\hline
+Web smoke checks & 7 & Backend and database up; AI models load and predict; patient and donor sign in and open their dashboards; an SOS without a location is refused; a blood request is saved; the WebSocket connects with a ticket \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Access-control check}: One test lists every route in the backend and compares it with the roles allowed to use it. If someone adds a route without an access rule, the test fails, so no endpoint can be left open by mistake.
+    \item \textbf{Static checks}: TypeScript type checking and linting pass with no errors on the website, the app and the backend, and the app builds for Android, iOS and web.
+    \item \textbf{Testing on a phone}: We ran the app on a real Android phone with Expo Go, using both donor and patient accounts. This found three problems, which we fixed and tested again: a crash in the notification setup under Expo Go, a misleading setup message, and a double tap on ``Donation received''.
+\end{itemize}
+
+%------------------------------------------------------------
+% CHAPTER 6: CONCLUSION AND FUTURE SCOPE
+%------------------------------------------------------------
+\chapter{Conclusion and Future Scope}
+
+\section{Conclusion}
+
+ThalAI Connect started as a website in our minor project and is now a platform that runs on the web
+and on Android and iOS phones from one shared backend. Building it showed us that real-time
+WebSockets, XGBoost models, a language-model assistant and a split into separate services (Next.js,
+React Native, Node.js, Python/Flask, MongoDB) can work together as one healthcare system.
+
+What the project achieves:
+
+\begin{itemize}
+    \item An SOS system that finds available, compatible and eligible donors near the patient, ranks them, alerts them in about 150 ms (median of 15 measured runs), and makes sure exactly one donor is assigned.
+    \item A mobile app for Android and iOS that shares one backend and one set of types with the website.
+    \item Alerts that reach donors even when their app is closed (push, e-mail, SMS), with every delivery logged and unanswered requests escalated automatically.
+    \item Live location, maps and road routes, so patients can see donors near them and donors can find their way to the patient.
+    \item Four ML models for anemia detection, anemia type, hemoglobin estimation (test $R^2$ 0.937) and thalassemia screening (sensitivity 0.80, specificity 0.81).
+    \item A chat assistant that keeps answering even when no external language model is available.
+    \item Secure, revocable sessions and role-based access, checked by 151 automated tests and 41 security probes.
+\end{itemize}
+
+Our main takeaway is that a lot of the delay in getting blood to a patient is a coordination problem,
+not a shortage of donors. A system that reaches the right donor's phone quickly can make a real
+difference for patients who depend on regular transfusions.
+
+\section{Limitations}
+
+The current version has some limitations:
+
+\begin{itemize}
+    \item \textbf{Limited data}: The thalassemia and hemoglobin models are trained on Indian data (West Bengal and Lucknow), but the two anemia models use public benchmark datasets, and the hemoglobin dataset is small (364 patients). All four models would need to be checked on larger clinical data from Indian hospitals before any clinical use.
+    \item \textbf{Estimates, not forecasts}: The hemoglobin model estimates the current value from the other CBC values; it cannot predict future hemoglobin. The next transfusion date comes only from the patient's own transfusion history.
+    \item \textbf{Manual data entry}: CBC values are typed in by hand, which can lead to mistakes. The app cannot yet read values from a lab report.
+    \item \textbf{Push needs an installed build}: Push alerts only work in a development or store build, not in Expo Go, and the app is not on the Play Store or App Store yet.
+    \item \textbf{No in-app chat}: Once a donor accepts, the patient and donor talk over the phone; there is no chat inside the app.
+    \item \textbf{No live map for administrators}: Patients and donors have maps, but administrators cannot yet see all donors and open requests on one live map.
+\end{itemize}
+
+\section{Future Scope}
+
+These are the improvements we would work on next:
+
+\begin{enumerate}
+    \item \textbf{Reading CBC reports automatically}: Use OCR tools such as Tesseract.js or the Google Vision API to read CBC values from a photo or scan of a lab report, so patients do not have to type them in.
+    \item \textbf{App store release}: Build signed Android and iOS releases with Expo Application Services (EAS) and publish them on the Play Store and App Store, so push notifications work for every user.
+    \item \textbf{Live map for administrators}: Show administrators donors, open SOS requests and nearby blood banks on one map, region by region.
+    \item \textbf{In-app chat}: Let the patient and the accepting donor message each other inside the app without sharing phone numbers.
+    \item \textbf{Better predictions}: Add more blood markers, such as serum ferritin and iron-binding capacity, along with the patient's past hemoglobin values, so the model can predict when hemoglobin will drop below a safe level.
+    \item \textbf{Federated learning}: Let several hospitals train a shared model while each hospital's patient data stays on its own servers.
+    \item \textbf{Blood banks and regional languages}: Show the stock of nearby blood banks from e-RaktKosh~\cite{eraktkosh} next to the donors, and offer the app in Hindi and other Indian languages.
+\end{enumerate}
+
+%------------------------------------------------------------
+% BIBLIOGRAPHY
+%------------------------------------------------------------
+\newpage
+\addcontentsline{toc}{chapter}{References}
+\begin{thebibliography}{00}
+
+\bibitem{chen2016}
+T. Chen and C. Guestrin,
+``XGBoost: A Scalable Tree Boosting System,''
+in \textit{Proc.\ 22nd ACM SIGKDD International Conference on Knowledge Discovery and
+Data Mining}, 2016, pp.\ 785--794.
+
+\bibitem{eraktkosh}
+National Blood Transfusion Council, Government of India,
+\textit{e-RaktKosh: National Web-Based Blood Bank Management System}.
+[Online]. Available: \url{https://eraktkosh.in}
+
+\bibitem{socketio}
+Socket.io,
+``Introduction to Socket.IO,''
+\textit{Socket.io Documentation}, 2024.
+[Online]. Available: \url{https://socket.io/docs/v4/}
+
+\bibitem{nextjs}
+Vercel Inc.,
+\textit{Next.js 16 Documentation}, 2026.
+[Online]. Available: \url{https://nextjs.org/docs}
+
+\bibitem{openai}
+OpenAI,
+\textit{OpenAI API Reference: Chat Completions}, 2026.
+[Online]. Available: \url{https://platform.openai.com/docs/api-reference}
+
+\bibitem{mongodb}
+MongoDB, Inc.,
+\textit{MongoDB Documentation}, 2024.
+[Online]. Available: \url{https://www.mongodb.com/docs/}
+
+\bibitem{tif2023}
+Thalassemia International Federation,
+\textit{Guidelines for the Management of Transfusion Dependent Thalassaemia (TDT)},
+3rd ed., 2023.
+
+\bibitem{scikit}
+F. Pedregosa et al.,
+``Scikit-learn: Machine Learning in Python,''
+\textit{Journal of Machine Learning Research}, vol.\ 12, pp.\ 2825--2830, 2011.
+
+\bibitem{bloodwarriors}
+Blood Warriors Foundation,
+\textit{Blood Bridge Initiative}, 2024.
+[Online]. Available: \url{https://bloodwarriors.in}
+
+\bibitem{reactnative}
+Meta Platforms, Inc.,
+\textit{React Native Documentation}, 2026.
+[Online]. Available: \url{https://reactnative.dev/docs/getting-started}
+
+\bibitem{expo}
+Expo,
+\textit{Expo Documentation (SDK 58)}, 2026.
+[Online]. Available: \url{https://docs.expo.dev}
+
+\bibitem{expopush}
+Expo,
+``Push Notifications Overview,''
+\textit{Expo Documentation}, 2026.
+[Online]. Available: \url{https://docs.expo.dev/push-notifications/overview/}
+
+\bibitem{fcm}
+Google,
+\textit{Firebase Cloud Messaging Documentation}, 2026.
+[Online]. Available: \url{https://firebase.google.com/docs/cloud-messaging}
+
+\bibitem{leaflet}
+V. Agafonkin et al.,
+\textit{Leaflet: an open-source JavaScript library for interactive maps}, 2026.
+[Online]. Available: \url{https://leafletjs.com}
+
+\bibitem{osm}
+OpenStreetMap contributors,
+\textit{OpenStreetMap}, 2026.
+[Online]. Available: \url{https://www.openstreetmap.org}
+
+\bibitem{osrm2011}
+D. Luxen and C. Vetter,
+``Real-time routing with OpenStreetMap data,''
+in \textit{Proc.\ 19th ACM SIGSPATIAL International Conference on Advances in Geographic Information
+Systems}, 2011, pp.\ 513--516.
+
+\bibitem{mongogeo}
+MongoDB, Inc.,
+``Geospatial Queries,''
+\textit{MongoDB Documentation}, 2026.
+[Online]. Available: \url{https://www.mongodb.com/docs/manual/geospatial-queries/}
+
+\bibitem{jwt}
+M. Jones, J. Bradley, and N. Sakimura,
+``JSON Web Token (JWT),''
+RFC 7519, Internet Engineering Task Force, 2015.
+
+\bibitem{owasp}
+OWASP Foundation,
+\textit{OWASP Cheat Sheet Series: Authentication and Session Management}, 2026.
+[Online]. Available: \url{https://cheatsheetseries.owasp.org}
+
+\bibitem{nhm2016}
+National Health Mission, Ministry of Health and Family Welfare, Government of India,
+\textit{Prevention and Control of Hemoglobinopathies in India: Thalassemias, Sickle Cell Disease and
+Other Variant Hemoglobins}, 2016.
+
+\bibitem{ds_anemia}
+B. Rao,
+``Anemia Dataset,''
+Kaggle.
+[Online]. Available: \url{https://www.kaggle.com/datasets/biswaranjanrao/anemia-dataset}
+
+\bibitem{ds_types}
+E. Aboelnaga,
+``Anemia Types Classification,''
+Kaggle.
+[Online]. Available: \url{https://www.kaggle.com/datasets/ehababoelnaga/anemia-types-classification}
+
+\bibitem{ds_cbc}
+R. Vohra, J. Pahareeya, and A. Hussain,
+``Complete Blood Count Anemia Diagnosis,''
+\textit{Mendeley Data}, V1, 2021, doi: 10.17632/dy9mfjchm7.1.
+
+\bibitem{ds_hplc}
+A. Ghosh,
+``HPLC-Based Thalassemia Screening Data,''
+Kaggle.
+[Online]. Available: \url{https://www.kaggle.com/datasets/abhraghoshcmc/hplc-based-thalassemia-screening-data}
+
+\end{thebibliography}
+
+\end{document}

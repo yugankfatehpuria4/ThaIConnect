@@ -13,6 +13,7 @@ const PUSH_LABEL: Record<string, { label: string; tone: 'success' | 'warning' | 
   denied: { label: 'Off', tone: 'warning' },
   error: { label: 'Error', tone: 'warning' },
   simulator: { label: 'Needs a real phone', tone: 'neutral' },
+  'expo-go': { label: 'Not in Expo Go', tone: 'neutral' },
   'no-project': { label: 'Not configured', tone: 'neutral' },
   unknown: { label: 'Checking…', tone: 'neutral' },
 };

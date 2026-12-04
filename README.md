@@ -125,7 +125,7 @@ Patient gets confirmation
 | Layer     | Technology                           |
 | --------- | ------------------------------------ |
 | Frontend  | Next.js (React), Tailwind CSS        |
-| Mobile    | React Native (Expo SDK 57), Expo Router, Expo push notifications |
+| Mobile    | React Native (Expo SDK 58), Expo Router, Expo push notifications |
 | Backend   | Node.js, Express                     |
 | Database  | MongoDB + Mongoose                   |
 | Real-Time | Socket.io                            |
@@ -168,72 +168,23 @@ The ML system provides **basic clinical decision support**:
 
 ## 🚀 Getting Started
 
-### 🔧 Requirements
+**Full step-by-step guide: [GETTING_STARTED.md](GETTING_STARTED.md)**: tools to install, `.env` settings, first use, the phone app, tests and troubleshooting.
 
-* Node.js (v18+)
-* Python (v3.9+)
-* MongoDB
-
----
-
-### ⚙️ Setup
+Short version, once setup is done:
 
 ```bash
-git clone https://github.com/yugankfatehpuria4/ThaIConnect.git
-cd ThaIConnect
+./scripts/dev.sh
 ```
 
----
+This starts the backend (:5002), the AI service (:5001) and the web app. Then open → `http://localhost:3010`.
 
-### ▶️ Backend
-
-```bash
-cd backend
-npm install
-npm run dev
-```
-
----
-
-### 🤖 ML Service
-
-```bash
-cd ai-service
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
-
----
-
-### 🌐 Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open → `http://localhost:3010`
-
----
-
-### 📱 Donor Mobile App
-
-```bash
-cd mobile
-npm install
-npx expo start
-```
-
-Donors get SOS alerts as push notifications with **Accept / Decline** buttons, even when the app is closed. Push setup (EAS project, Firebase credentials) is in [`mobile/README.md`](mobile/README.md).
+The donor phone app runs with `cd mobile && npx expo start`. Push setup is in [`mobile/README.md`](mobile/README.md).
 
 ---
 
 ## 💡 Usage
 
-* Register as Patient / Donor / Admin
+* Register as Patient or Donor (admins are made with `node scripts/make-admin.mjs <email>`)
 * Patients → trigger SOS, find donors
 * Donors → receive alerts, respond
 * Admin → monitor activity

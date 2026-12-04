@@ -31,7 +31,7 @@ import {
   SOCKET_EVENTS,
   SosAcceptedPayload,
 } from '@thalai/shared';
-import { useUserLocation } from '@/hooks/useUserLocation';
+import { LOCATION_HELP, useUserLocation } from '@/hooks/useUserLocation';
 import { useSocket } from '@/context/SocketContext';
 
 type SOSModalProps = {
@@ -101,7 +101,6 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
       if (u.age) {
         setPatientAge((prev) => (prev ? prev : String(u.age)));
       } else {
-        setPatientAge((prev) => (prev ? prev : '24'));
       }
     };
 
@@ -138,12 +137,14 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
       .catch(() => {});
   }, [isOpen]);
 
-  // Compute nearby hospitals based on detected coordinates (or default to Delhi central coordinates)
-  const currentLat = location?.lat ?? 28.5672;
-  const currentLng = location?.lng ?? 77.2100;
+  // Nearby hospitals only from the real location. Without one, the patient
+  // types the hospital; we never pretend they are somewhere else.
+  const currentLat = location?.lat ?? null;
+  const currentLng = location?.lng ?? null;
   const isGpsActive = locationStatus === 'ready' && !!location;
 
   const nearbyHospitals = useMemo(() => {
+    if (currentLat === null || currentLng === null) return [];
     return getNearbyHospitals(currentLat, currentLng, 6);
   }, [currentLat, currentLng]);
 
@@ -160,7 +161,7 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
     const match = HOSPITALS.find(
       (h) => h.name.toLowerCase() === hospital.trim().toLowerCase()
     );
-    if (match) {
+    if (match && currentLat !== null && currentLng !== null) {
       const dist = calculateDistance(currentLat, currentLng, match.lat, match.lng);
       const minutes = estimateTransitTimeMinutes(dist);
       return {
@@ -224,6 +225,11 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
     }
 
     if (!isLoggedIn) {
+      // A guest SOS is matched only by where the patient is right now.
+      if (!location) {
+        setError('We need your location to alert donors near you. Allow location access, then tap "Refresh GPS".');
+        return;
+      }
       if (!patientName.trim() || patientName.trim().length < 2) {
         setError('Please enter the patient full name.');
         return;
@@ -240,8 +246,8 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
       const payload: Record<string, unknown> = {
         hospital: hospital.trim(),
         bloodGroup,
-        lat: location?.lat ?? currentLat,
-        lng: location?.lng ?? currentLng,
+        // Only a real position. Signed in without one, the server uses the saved location.
+        ...(location ? { lat: location.lat, lng: location.lng } : {}),
         patientName: patientName.trim() || undefined,
         phone: phone.trim() || undefined,
         patientAge: patientAge ? parseInt(patientAge, 10) : undefined,
@@ -534,7 +540,7 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                               <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                               <div>
                                 <span className="font-semibold text-emerald-700">
-                                  Live Location Detected
+                                  {location.source === 'live' ? 'Live location detected' : location.source === 'manual' ? 'Location picked on the map' : location.source === 'approximate' ? `Approximate location${location.place ? ` (${location.place})` : ''}` : 'Your last saved location'}
                                 </span>
                                 <span className="text-gray-500 ml-1.5 font-mono">
                                   ({location.lat.toFixed(4)}°, {location.lng.toFixed(4)}°)
@@ -543,9 +549,9 @@ export default function SOSModal({ isOpen, onCloseAction }: SOSModalProps) {
                             </>
                           ) : (
                             <>
-                              <MapPin size={14} className="text-amber-500" />
+                              <MapPin size={14} className="text-amber-500 shrink-0" />
                               <span className="text-gray-700">
-                                Using regional healthcare coordinates
+                                {locationStatus === 'ready' ? 'Location unknown' : LOCATION_HELP[locationStatus]}
                               </span>
                             </>
                           )}

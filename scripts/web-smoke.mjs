@@ -102,13 +102,14 @@ try {
   check(connected, 'socket connects with a ticket from the web session');
 } finally {
   // Remove everything this run created.
-  await mongoose.connect(process.env.MONGODB_URI);
+  await mongoose.connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DB || 'thaiconnect' });
   const db = mongoose.connection.db;
   const ids = (await db.collection('users').find({ email: { $regex: `^${tag}\\.` } }).toArray()).map((u) => u._id);
   await db.collection('sosalerts').deleteMany({ $or: [{ patientId: { $in: ids } }, { targetedDonor: { $in: ids } }] });
   for (const name of ['donorprofiles', 'achievements', 'donations']) {
     await db.collection(name).deleteMany({ $or: [{ userId: { $in: ids } }, { donorId: { $in: ids } }] });
   }
+  await db.collection('sessions').deleteMany({ userId: { $in: ids } });
   const removed = await db.collection('users').deleteMany({ _id: { $in: ids } });
   await mongoose.disconnect();
   console.log(`cleanup: removed ${removed.deletedCount} test users`);

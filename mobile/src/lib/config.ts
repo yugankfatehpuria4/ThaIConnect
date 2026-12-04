@@ -11,6 +11,12 @@ function resolveApiUrl(): string {
   const metroHost = Constants.expoConfig?.hostUri?.split(':')[0];
   if (__DEV__ && metroHost) return `http://${metroHost}:5002`;
 
+  // In a web browser (`expo start --web`) there is no Metro host: use the
+  // page's own host, e.g. http://localhost:5002.
+  if (__DEV__ && typeof window !== 'undefined' && window.location?.hostname) {
+    return `http://${window.location.hostname}:5002`;
+  }
+
   return '';
 }
 

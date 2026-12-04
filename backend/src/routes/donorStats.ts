@@ -5,7 +5,7 @@ import DonorProfile from '../models/DonorProfile';
 import Donation from '../models/Donation';
 import Achievement from '../models/Achievement';
 import SOSAlert from '../models/SOSAlert';
-import { authMiddleware, requireRole } from './api';
+import { authMiddleware, requireRole } from '../middleware/auth';
 
 const donorOnly = requireRole('donor');
 
@@ -31,7 +31,7 @@ function calculateResponseRate(profile: any) {
 // 1. Dashboard Metrics — returns real data, no fake seeding (issue #11)
 router.get('/dashboard', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
     const donor = await DonorProfile.findOne({ userId: user._id });
 
     // Return real zeros for new donors — no fake data injection
@@ -49,7 +49,7 @@ router.get('/dashboard', authMiddleware, donorOnly, async (req: Request, res: Re
 // 2. Donation History — returns real data, no fake seeding (issue #12)
 router.get('/history', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
     const limit = Math.min(Math.max(Math.floor(Number(req.query.limit)) || 100, 1), 200);
     const skip = Math.max(Math.floor(Number(req.query.skip)) || 0, 0);
     const history = await Donation.find({ donorId: user._id }).sort({ date: -1 }).skip(skip).limit(limit);
@@ -62,7 +62,7 @@ router.get('/history', authMiddleware, donorOnly, async (req: Request, res: Resp
 // 3. Export PDF
 router.get('/export-pdf', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
     const data = await Donation.find({ donorId: user._id }).sort({ date: -1 });
     const doc = new PDFDocument({ margin: 50 });
 
@@ -101,7 +101,7 @@ router.get('/export-pdf', authMiddleware, donorOnly, async (req: Request, res: R
 // 4. Export CSV — upgraded from alpha json2csv (issue #29)
 router.get('/export-csv', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
     const data = await Donation.find({ donorId: user._id }).lean();
     const formattedData = data.map((d) => ({
       Date: d.date ? new Date(d.date).toLocaleDateString() : 'N/A',
@@ -128,7 +128,7 @@ router.get('/export-csv', authMiddleware, donorOnly, async (req: Request, res: R
 // 5. Achievement System
 router.get('/achievements', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
     const profile = await DonorProfile.findOneAndUpdate(
       { userId: user._id },
       { $setOnInsert: { userId: user._id, totalDonations: 0, responseStats: { totalSOS: 0, acceptedSOS: 0 }, impactPoints: 0 } },
@@ -172,7 +172,7 @@ router.get('/achievements', authMiddleware, donorOnly, async (req: Request, res:
 // 6. Active SOS for donors
 router.get('/sos-alerts', authMiddleware, donorOnly, async (req: Request, res: Response) => {
   try {
-    const user = (req as any).user;
+    const user = req.user!;
 
     const sosList = await SOSAlert.find({
       status: 'active',

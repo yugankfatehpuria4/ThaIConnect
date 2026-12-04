@@ -3,7 +3,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { SosAlert } from '@/lib/api';
 import { minutesLeft, timeAgo } from '@/lib/format';
-import { distanceKm, getLastCoords } from '@/lib/location';
+import { distanceKm, getLastCoords, useCurrentCoords } from '@/lib/location';
 import { colors, radius, space, type } from '@/lib/theme';
 import { BloodBadge, Pill } from './ui';
 
@@ -15,6 +15,7 @@ export function alertDistanceKm(alert: SosAlert): number | null {
 }
 
 export function SosCard({ alert }: { alert: SosAlert }) {
+  useCurrentCoords(); // redraw the distance when the position changes
   const km = alertDistanceKm(alert);
   const left = minutesLeft(alert.expiresAt);
   const direct = alert.requestType === 'direct';
