@@ -43,16 +43,6 @@ export function DeviceSetupNotices() {
         action={{ label: 'Turn on notifications', onPress: () => void run('push'), loading: busy === 'push' }}
       />,
     );
-  } else if (pushStatus === 'no-project') {
-    notices.push(
-      <Notice
-        key="push-config"
-        tone="neutral"
-        icon="construct"
-        title="Push not configured in this build"
-        body="Run `npx eas-cli init` in mobile/ to add the EAS project ID, then rebuild. Live alerts still work while the app is open."
-      />,
-    );
   } else if (pushStatus === 'simulator') {
     notices.push(
       <Notice
